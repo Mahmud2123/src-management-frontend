@@ -10,13 +10,13 @@ export default function MaintenancePage() {
   const handleCheckStatus = async () => {
     setIsChecking(true);
     try {
-      const res = await apiClient.get('/settings');
+      const res = await apiClient.get('/settings/public');
       if (!res.data?.maintenanceMode) {
         window.location.href = '/';
       } else {
         window.location.reload();
       }
-    } catch (error) {
+    } catch {
       setIsChecking(false);
     }
   };
@@ -24,7 +24,8 @@ export default function MaintenancePage() {
   const handleLogout = () => {
     localStorage.removeItem('src_token');
     localStorage.removeItem('src_user');
-    window.location.href = '/';
+    document.cookie = 'src_token=; Path=/; Max-Age=0; SameSite=Lax';
+    window.location.href = '/login';
   };
 
   return (
@@ -41,7 +42,7 @@ export default function MaintenancePage() {
 
         <h1 className="text-2xl font-bold text-white mb-2 tracking-tight">System Under Maintenance</h1>
         <p className="text-slate-400 text-sm mb-8 leading-relaxed">
-          The student portal is currently undergoing scheduled maintenance and system upgrades. Student access is temporarily restricted. Please check back shortly.
+          The portal is undergoing scheduled maintenance. Only the Super Admin can sign in until service resumes.
         </p>
 
         <div className="space-y-3">
@@ -59,12 +60,12 @@ export default function MaintenancePage() {
             className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
           >
             <LogOut className="w-4 h-4 text-slate-400" />
-            Back to Home
+            Super Admin Sign In
           </button>
         </div>
 
         <p className="text-xs text-slate-500 mt-6">
-          Sa'adu Zungur University SRC Portal
+          Sa&apos;adu Zungur University SRC Portal
         </p>
       </div>
     </main>

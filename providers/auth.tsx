@@ -284,6 +284,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (status === 403) {
+          if (error?.response?.data?.maintenance === true) {
+            router.replace('/maintenance');
+            throw new Error('The portal is under maintenance. Only the Super Admin can sign in right now.');
+          }
           // Backend may provide a reason, but keep message generic and helpful.
           throw new Error('Your account does not have access to sign in. Contact support if you believe this is in error.');
         }

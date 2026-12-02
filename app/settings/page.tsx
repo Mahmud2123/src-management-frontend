@@ -20,9 +20,9 @@ export default function SettingsPage() {
   const queryClient = useQueryClient();
   const hasToasted = useRef(false);
 
-  // Normalize role check (Include SUPER_ADMIN, SYSTEM_ADMIN, and ADMIN)
+  // Maintenance controls are available only to the exact Super Admin role.
   const normalizedRole = user?.role ? String(user.role).toUpperCase().trim() : '';
-  const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(normalizedRole);
+  const isAdmin = normalizedRole === 'SUPER_ADMIN';
 
   // Prevent duplicate toasts using a ref lock
   useEffect(() => {
@@ -57,10 +57,19 @@ export default function SettingsPage() {
 
   const settingsMutation = useMutation({
     mutationFn: (newSettings: any) => updateSystemSettings(newSettings),
-    onSuccess: () => {
-      toast.success('System Settings Updated', {
-        description: 'Changes have taken effect across the portal immediately.',
-      });
+    onSuccess: (_data, variables) => {
+      if (typeof variables.maintenanceMode === 'boolean') {
+        const enabled = variables.maintenanceMode;
+        toast.success(enabled ? 'Maintenance Mode Enabled' : 'Maintenance Mode Disabled', {
+          description: enabled
+            ? 'All non-Super Admin users will now be restricted and redirected.'
+            : 'Portal operations have resumed normally.',
+        });
+      } else {
+        toast.success('System Settings Updated', {
+          description: 'Changes have taken effect across the portal immediately.',
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ['system-settings'] });
     },
     onError: (error: any) => {
@@ -80,16 +89,7 @@ export default function SettingsPage() {
     const nextValue = !maintenanceMode;
     setMaintenanceMode(nextValue);
     
-    settingsMutation.mutate({ maintenanceMode: nextValue }, {
-      onSuccess: () => {
-        toast.success(nextValue ? 'Maintenance Mode Enabled' : 'Maintenance Mode Disabled', {
-          description: nextValue 
-            ? 'All non-admin users will now be restricted and redirected.' 
-            : 'Portal operations have resumed normally.',
-        });
-        queryClient.invalidateQueries({ queryKey: ['system-settings'] });
-      }
-    });
+    settingsMutation.mutate({ maintenanceMode: nextValue });
   };
   
   if (authLoading || (settingsLoading && isAdmin)) {
@@ -173,7 +173,7 @@ export default function SettingsPage() {
                     <p className="font-bold text-amber-950 text-sm">System Maintenance Mode</p>
                   </div>
                   <p className="text-xs text-amber-800 font-medium">
-                    Restricts portal write access for students and class reps during data audits or maintenance.
+                    Restricts portal access for all users except the Super Admin during maintenance.
                   </p>
                 </div>
                 <button

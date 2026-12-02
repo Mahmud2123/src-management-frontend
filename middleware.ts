@@ -3,22 +3,10 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getApiBaseUrl } from './lib/api/config';
 
-// Public routes
-const publicRoutes = [
-  '/',
-  '/login',
-  '/register',
-  '/auth/forgot-password',
-  '/auth/reset-password',
-  '/verify-reset',
-  '/maintenance',
-  '/unauthorized',
-];
-
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-
-  // Try to obtain token from cookie or Authorization header (Bearer)
+  // The browser stores the session cookie for page middleware and the API client
+  // also sends a bearer token for backend authorization.
   const cookieToken = request.cookies.get('src_token')?.value;
   const headerAuth = request.headers.get('authorization') || request.headers.get('Authorization') || '';
   const headerToken = headerAuth ? headerAuth.replace(/^Bearer\s+/i, '') : null;
@@ -34,20 +22,6 @@ export async function middleware(request: NextRequest) {
 
   const token = normalize(cookieToken) || normalize(headerToken);
 
-  // Check if path is public
-  const isPublicRoute = publicRoutes.some(route => {
-    if (route.includes(':')) {
-      const pattern = route.replace(/:path\*/g, '.*');
-      return new RegExp(`^${pattern}$`).test(pathname);
-    }
-    return pathname === route || pathname.startsWith(route + '/');
-  });
-
-  // If public route, allow access (but still guard maintenance page below)
-  if (isPublicRoute && pathname !== '/maintenance') {
-    return NextResponse.next();
-  }
-
   // Determine backend API base for server-to-server calls (middleware runs on server)
   const apiBase = getApiBaseUrl();
 
@@ -58,51 +32,43 @@ export async function middleware(request: NextRequest) {
       const data = await statusRes.json();
       const maintenance = !!data?.maintenanceMode;
       if (!maintenance) {
-        // not in maintenance ï¿½ proceed as normal
-        // If login page requested and user has token, allow (login flow may redirect)
         return NextResponse.next();
       }
 
-      // In maintenance mode
-      // Allow the maintenance page itself
-      if (pathname === '/maintenance') {
-        return NextResponse.next();
-      }
-
-      // Admin UI paths that should be accessible to admins during maintenance
-      const adminUiPaths = ['/admin', '/settings', '/users', '/audit-logs', '/excos'];
-      if (adminUiPaths.some(p => pathname.startsWith(p)) || pathname.startsWith('/api/admin') || pathname.startsWith('/api/settings')) {
-        if (!token) {
-          // no token ï¿½ redirect to maintenance (clear cookie as a precaution)
-          const res = NextResponse.redirect(new URL('/maintenance', request.url));
-          return res;
-        }
-
-        // Verify token with backend verify-admin endpoint
+      // During maintenance, only a valid authenticated SUPER_ADMIN may use
+      // application routes. The backend verifies the live role and account state.
+      if (token) {
         try {
           const verifyRes = await fetch(`${apiBase}/auth/verify-admin`, {
             method: 'GET',
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
           });
           if (verifyRes.ok) {
             const body = await verifyRes.json();
-            if (body?.isAdmin) {
+            if (body?.isAdmin === true) {
+              if (pathname === '/maintenance') {
+                return NextResponse.redirect(new URL('/dashboard', request.url));
+              }
               return NextResponse.next();
             }
           }
+          // Expired/invalid sessions should be able to reach login again.
+          if (pathname === '/login' && verifyRes.status === 401) {
+            return NextResponse.next();
+          }
         } catch (e) {
-          // ignore and fall through to redirect
           console.warn('verify-admin request failed', e);
         }
-
-        const res = NextResponse.redirect(new URL('/maintenance', request.url));
-        return res;
       }
 
-      // For all other routes (including '/', '/login', API routes), redirect to /maintenance and clear cookie
-      const res = NextResponse.redirect(new URL('/maintenance', request.url));
-      return res;
+      // Keep the maintenance screen reachable to everyone else, including
+      // visitors who are not signed in. This also prevents login/dashboard loops.
+      if (pathname === '/maintenance') return NextResponse.next();
+      // Login is reachable only to establish the one permitted maintenance
+      // session. The backend rejects every non-SUPER_ADMIN login while active.
+      if (pathname === '/login' && !token) return NextResponse.next();
+      return NextResponse.redirect(new URL('/maintenance', request.url));
     }
   } catch (err) {
     // If status check fails, allow traffic to avoid accidental lockout. Log via console for debug.

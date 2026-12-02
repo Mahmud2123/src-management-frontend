@@ -47,7 +47,12 @@ apiClient.interceptors.response.use(
       );
     }
 
-    if (status === 503 && isBrowser) {
+    if (
+      status === 503 &&
+      (error.response?.data as { maintenance?: boolean; code?: string } | undefined)
+        ?.maintenance === true &&
+      isBrowser
+    ) {
       window.dispatchEvent(
         new CustomEvent('system:maintenance', { detail: { url } }),
       );
