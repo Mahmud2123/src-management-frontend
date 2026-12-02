@@ -262,6 +262,10 @@ export default function Sidebar() {
     };
   }, [isMobileOpen]);
 
+  useEffect(() => {
+    if (!isNavigating) setPendingPath(null);
+  }, [isNavigating]);
+
   if (!mounted || !user) {
     return null;
   }
@@ -273,10 +277,6 @@ export default function Sidebar() {
       router.push(path);
     });
   };
-
-  useEffect(() => {
-    if (!isNavigating) setPendingPath(null);
-  }, [isNavigating]);
 
   const handleLogout = () => {
     setIsMobileOpen(false);
