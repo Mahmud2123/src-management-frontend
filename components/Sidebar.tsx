@@ -6,7 +6,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/providers/auth';
 import { fetchNotifications, fetchSystemSettings, fetchComplaintStats } from '@/lib/api';
 import { 
-  Home, FileText, Users, Bell, Settings, 
+  Home, FileText, Users, Bell, Settings, LoaderCircle,
   LogOut, Shield, Plus, Menu, X, ChevronRight, Activity,
   UserCircle, TrendingUp, GraduationCap, User, Lightbulb, ShieldCheck,
   Building2, Server, KeyRound, Landmark, PanelLeftClose, PanelLeftOpen, Wrench,
@@ -20,10 +20,12 @@ function SidebarNavList({
   onNavigate,
   isCollapsed,
   pendingCount,
+  pendingPath,
 }: { 
   onNavigate: (path: string) => void;
   isCollapsed: boolean;
   pendingCount: number;
+  pendingPath: string | null;
 }) {
   const { user } = useAuth();
   const pathname = usePathname() ?? '';
@@ -104,12 +106,15 @@ function SidebarNavList({
       {visibleNav.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.path);
+        const pending = pendingPath === item.path;
         const badgeValue = item.badge ?? 0;
 
         return (
           <button
             key={item.path}
             onClick={() => onNavigate(item.path)}
+            disabled={pending}
+            aria-busy={pending}
             title={isCollapsed ? item.name : undefined}
             className={`w-full flex items-center ${isCollapsed ? 'justify-center px-0' : 'px-3.5'} py-2.5 rounded-xl text-left text-sm font-medium transition-all duration-150 group relative active:scale-[0.98] ${
               active
@@ -119,7 +124,7 @@ function SidebarNavList({
                 : 'text-gray-700 hover:bg-gray-100/80'
             }`}
           >
-            <Icon 
+            {pending ? <LoaderCircle className="w-5 h-5 flex-shrink-0 animate-spin" /> : <Icon 
               className={`w-5 h-5 flex-shrink-0 transition-colors ${
                 active 
                   ? 'text-white' 
@@ -127,7 +132,7 @@ function SidebarNavList({
                     ? 'text-green-700' 
                     : 'text-gray-500 group-hover:text-gray-700'
               }`} 
-            />
+            />}
             
             {!isCollapsed && (
               <>
@@ -162,7 +167,8 @@ function SidebarNavList({
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const [, startTransition] = useTransition();
+  const [isNavigating, startTransition] = useTransition();
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -262,10 +268,15 @@ export default function Sidebar() {
 
   const handleNavigation = (path: string) => {
     setIsMobileOpen(false);
+    setPendingPath(path);
     startTransition(() => {
       router.push(path);
     });
   };
+
+  useEffect(() => {
+    if (!isNavigating) setPendingPath(null);
+  }, [isNavigating]);
 
   const handleLogout = () => {
     setIsMobileOpen(false);
@@ -453,7 +464,7 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <Suspense fallback={<div className="flex-1 p-4 text-xs text-gray-400">Loading menu...</div>}>
-        <SidebarNavList onNavigate={handleNavigation} isCollapsed={collapsed} pendingCount={pendingCount} />
+        <SidebarNavList onNavigate={handleNavigation} isCollapsed={collapsed} pendingCount={pendingCount} pendingPath={pendingPath} />
       </Suspense>
 
       {/* Bottom Actions */}

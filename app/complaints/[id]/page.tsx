@@ -86,7 +86,8 @@ export default function ComplaintDetailPage() {
 
   // Socket
   const { complaintsSocket, isConnectedComplaints } = useSocket();
-  const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  const [typingUsers, setTypingUsers] = useState<Array<{ id: string; name: string }>>([]);
+  const typingExpiryRef = React.useRef<Map<string, number>>(new Map());
   const typingTimerRef = React.useRef<number | null>(null);
   const isTypingRef = React.useRef(false);
 
@@ -150,17 +151,29 @@ export default function ComplaintDetailPage() {
      // optional: invalidate list
      queryClient.invalidateQueries({ queryKey: ['complaints'] });
    }; 
-   const handleTyping = (data: { userId: string; name?: string; isTyping: boolean; complaintId?: string }) => {
-     if (!data || data.complaintId !== complaintId) return;
+   const handleTyping = (data: { userId: string; displayName?: string; isTyping: boolean; complaintId?: string }) => {
+     if (!data || data.complaintId !== complaintId || data.userId === user?.id) return;
+     const existingTimer = typingExpiryRef.current.get(data.userId);
+     if (existingTimer) window.clearTimeout(existingTimer);
      setTypingUsers((prev) => {
-       const name = data.name || 'Someone';
        if (data.isTyping) {
-         if (prev.includes(name)) return prev;
-         return [...prev, name];
+         if (prev.some((person) => person.id === data.userId)) {
+           return prev.map((person) => person.id === data.userId ? { ...person, name: data.displayName || person.name } : person);
+         }
+         return [...prev, { id: data.userId, name: data.displayName || 'A user' }];
        } else {
-         return prev.filter((n) => n !== name);
+         return prev.filter((person) => person.id !== data.userId);
        }
      });
+     if (data.isTyping) {
+       const timer = window.setTimeout(() => {
+         typingExpiryRef.current.delete(data.userId);
+         setTypingUsers((prev) => prev.filter((person) => person.id !== data.userId));
+       }, 7000);
+       typingExpiryRef.current.set(data.userId, timer);
+     } else {
+       typingExpiryRef.current.delete(data.userId);
+     }
    };
  
    complaintsSocket.on('complaint:updated', handleComplaintUpdated);
@@ -168,6 +181,9 @@ export default function ComplaintDetailPage() {
    complaintsSocket.on('comment:typing', handleTyping);
  
    return () => {
+     typingExpiryRef.current.forEach((timer) => window.clearTimeout(timer));
+     typingExpiryRef.current.clear();
+     setTypingUsers([]);
      try { complaintsSocket.emit('leaveComplaint', { complaintId }); } catch (e) {}
      complaintsSocket.off('complaint:updated', handleComplaintUpdated);
      complaintsSocket.off('comment:created', handleCommentCreated);
@@ -175,7 +191,7 @@ export default function ComplaintDetailPage() {
      complaintsSocket.off('joinComplaint:response', handleJoinResponse);
      complaintsSocket.off('connect', onConnect);
    };
-  }, [complaintsSocket, isConnectedComplaints, complaintId]);
+  }, [complaintsSocket, isConnectedComplaints, complaintId, user?.id]);
 
   // Fetch Complaint Details
   const { data: complaint, isLoading, refetch } = useQuery({
@@ -653,7 +669,9 @@ export default function ComplaintDetailPage() {
               {/* Add Comment Form */}
               <div className="space-y-4 pt-6 border-t border-gray-100">
                 {typingUsers.length > 0 && (
-                  <div className="text-xs text-gray-500 italic">{typingUsers.join(', ')} {typingUsers.length === 1 ? 'is' : 'are'} typing...</div>
+                  <div className="text-xs text-gray-500 italic" role="status">
+                    {typingUsers.length > 2 ? `${typingUsers.length} people are typing...` : `${typingUsers.map((person) => person.name).join(' and ')} ${typingUsers.length === 1 ? 'is' : 'are'} typing...`}
+                  </div>
                 )}
                 <textarea
                   value={newComment}

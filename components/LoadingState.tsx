@@ -1,18 +1,12 @@
 import { RefreshCw } from 'lucide-react';
 
-export default function LoadingState({ message = "Verifying access..." }) {
+export default function LoadingState({ message = "Loading...", compact = false }: { message?: string; compact?: boolean }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-green-50/30">
+    <div role="status" aria-live="polite" className={`${compact ? 'flex items-center justify-center gap-3 py-8 text-sm' : 'min-h-[40vh] flex flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-green-50/30'} text-gray-600`}>
       <div className="relative">
-        {/* Outer Glow */}
-        <div className="absolute inset-0 bg-green-200 blur-2xl rounded-full opacity-20 animate-pulse"></div>
-        {/* Spinner */}
-        <RefreshCw className="w-12 h-12 text-green-600 animate-spin relative z-10" />
+        <RefreshCw className={`${compact ? 'w-5 h-5' : 'w-10 h-10'} text-green-700 animate-spin relative z-10`} />
       </div>
-      <h2 className="mt-4 text-lg font-medium text-gray-700 animate-pulse">
-        {message}
-      </h2>
-      <p className="text-sm text-gray-400 mt-1">Please wait a moment</p>
+      <span className={compact ? '' : 'mt-3 text-base font-medium'}>{message}</span>
     </div>
   );
 }
