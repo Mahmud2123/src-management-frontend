@@ -10,6 +10,7 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { toast } from 'sonner';
 import { fetchComplaintById, addComment, updateComplaint, uploadFile, fetchMembers, assignComplaint } from '@/lib/api';
+import { getApiOrigin } from '@/lib/api/config';
 import { useSocket } from '@/providers/socket';
 import {
   ArrowLeft, MapPin, Calendar, User, Eye, AlertCircle, Send,
@@ -433,33 +434,27 @@ export default function ComplaintDetailPage() {
   // Get image/attachment URL with robust base URL handling to avoid mixed-content issues
   const getImageUrl = (url: string) => {
     if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
-
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || null;
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || null; // may include /api
-
-    // Determine fallback base
-    let base = 'https://src-management-backend.onrender.com';
-    if (apiBase) base = apiBase.replace(/\/$/, '');
-    else if (apiUrl) base = apiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
-
-    // If the app is served over https and the base host matches the current host, prefer the page's protocol
     try {
-      if (typeof window !== 'undefined') {
-        const pageOrigin = window.location.origin;
-        const pageHost = window.location.hostname;
-        const baseHost = new URL(base).hostname;
-        if (pageHost === baseHost) {
-          base = `${window.location.protocol}//${baseHost}`;
+      const base = getApiOrigin();
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        const imageUrl = new URL(url);
+        const apiHost = new URL(base).hostname;
+        if (
+          typeof window !== 'undefined' &&
+          window.location.protocol === 'https:' &&
+          imageUrl.hostname === apiHost
+        ) {
+          imageUrl.protocol = 'https:';
         }
+        return imageUrl.toString();
       }
-    } catch (e) {
-      // ignore URL parse errors and keep base as-is
-    }
 
-    if (url.startsWith('/')) return `${base}${url}`;
-    if (url.startsWith('uploads/')) return `${base}/${url}`;
-    return `${base}/uploads/${url}`;
+      if (url.startsWith('/')) return `${base}${url}`;
+      if (url.startsWith('uploads/')) return `${base}/${url}`;
+      return `${base}/uploads/${url}`;
+    } catch {
+      return '';
+    }
   };
 
   return (

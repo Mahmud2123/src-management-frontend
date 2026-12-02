@@ -6,11 +6,13 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api/client2';
+import { getSafeRedirectPath } from '@/lib/auth/redirect';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -82,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const unauthorizedHandled = useRef(false);
 
   const normalizeUser = useCallback((data: any): User => {
     const resolvedAvatar = resolveStoredAvatar(data?.avatarUrl, data?.id);
@@ -141,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error: any) {
       const status = error?.response?.status;
 
-      if (status === 401 || status === 403) {
+      if (status === 401) {
         // Session really is invalid — clear it and mark unauthenticated.
         clearAuthStorage();
         setUser(null);
@@ -161,6 +164,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return null;
     }
   }, [saveUser]);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      if (unauthorizedHandled.current || !getStoredToken()) {
+        return;
+      }
+
+      unauthorizedHandled.current = true;
+      clearAuthStorage();
+      setUser(null);
+
+      if (window.location.pathname === '/login') {
+        return;
+      }
+
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      const loginUrl = new URL('/login', window.location.origin);
+      loginUrl.searchParams.set('session', 'expired');
+      loginUrl.searchParams.set(
+        'redirect',
+        getSafeRedirectPath(currentPath),
+      );
+      router.replace(`${loginUrl.pathname}${loginUrl.search}`);
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    };
+  }, [router]);
 
   useEffect(() => {
     let mounted = true;
@@ -220,6 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new Error('Invalid response from server.');
         }
 
+        unauthorizedHandled.current = false;
         const loggedInUser = saveUser(data.user);
 
         localStorage.setItem(TOKEN_KEY, data.token);
@@ -238,14 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const params = new URLSearchParams(window.location.search);
 
-        const requestedRedirect = params.get('redirect');
-
-        const destination =
-          requestedRedirect &&
-          requestedRedirect.startsWith('/') &&
-          !requestedRedirect.startsWith('//')
-            ? requestedRedirect
-            : '/dashboard';
+        const destination = getSafeRedirectPath(params.get('redirect'));
 
         router.replace(destination);
       } catch (error: any) {

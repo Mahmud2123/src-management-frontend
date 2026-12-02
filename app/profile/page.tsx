@@ -101,11 +101,7 @@ export default function ProfilePage() {
     formData.append('avatar', file);
 
     try {
-      const response = await apiClient.post(`/users/${user.id}/avatar`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      const response = await apiClient.post(`/users/${user.id}/avatar`, formData);
 
       if (response.data) {
         toast.success('Profile picture updated successfully!');

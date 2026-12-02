@@ -9,10 +9,10 @@ export const complaintSchema = z.object({
     .string()
     .min(10, { message: 'Please provide a clear description (at least 10 characters)' }),
   categoryId: z
-    .string({ required_error: 'Please select a valid category' })
+    .string({ error: 'Please select a valid category' })
     .min(1, { message: 'Please select a category' }),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH'], {
-    invalid_type_error: 'Priority must be LOW, MEDIUM, or HIGH',
+    error: 'Priority must be LOW, MEDIUM, or HIGH',
   }),
   isAnonymous: z.boolean().default(false),
   location: z.string().optional(),

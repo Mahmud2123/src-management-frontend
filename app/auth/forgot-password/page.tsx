@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
               </button>
               
               <button
-                onClick={() => router.push('/auth')}
+                onClick={() => router.push('/login')}
                 className="w-full text-gray-600 hover:text-gray-900 font-semibold py-3 transition-colors"
               >
                 Back to Login
@@ -111,7 +111,7 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-md relative z-10">
         {/* Back Button */}
         <button
-          onClick={() => router.push('/auth')}
+          onClick={() => router.push('/login')}
           className="mb-6 flex items-center gap-2 text-green-200 hover:text-white font-medium transition-colors group"
         >
           <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />

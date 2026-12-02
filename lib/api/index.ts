@@ -1,6 +1,7 @@
 // lib/api/index.ts
 import { io } from 'socket.io-client';
 import apiClient from './client2';
+import { getSocketBaseUrl } from './config';
 import type {
   Announcement,
   AnnouncementResponse,
@@ -96,83 +97,52 @@ export const fetchComplaints = async (params: any) => {
     return acc;
   }, {} as any);
 
-  try {
-    const res = await apiClient.get('/complaints', { params: cleanParams });
-    const responseData = res.data;
+  const res = await apiClient.get('/complaints', { params: cleanParams });
+  const responseData = res.data;
 
-    if (!responseData || typeof responseData !== 'object') {
+  if (!responseData || typeof responseData !== 'object') {
+    throw new Error('Unexpected response when fetching complaints.');
+  }
+
+  if (responseData && !responseData.meta) {
+    if (Array.isArray(responseData)) {
       return {
-        data: [],
+        data: responseData,
         meta: {
-          total: 0,
-          page: 1,
-          limit: cleanParams.limit || 10,
-          totalPages: 0,
-        },
-      };
-    }
-
-    if (responseData && !responseData.meta) {
-      if (Array.isArray(responseData)) {
-        return {
-          data: responseData,
-          meta: {
-            total: responseData.length,
-            page: cleanParams.page || 1,
-            limit: cleanParams.limit || 10,
-            totalPages: Math.ceil(responseData.length / (cleanParams.limit || 10)) || 1,
-          },
-        };
-      }
-
-      if (responseData.data) {
-        const dataArray = Array.isArray(responseData.data) ? responseData.data : [];
-        return {
-          data: dataArray,
-          meta: {
-            total: responseData.total || dataArray.length,
-            page: cleanParams.page || 1,
-            limit: cleanParams.limit || 10,
-            totalPages: Math.ceil((responseData.total || dataArray.length) / (cleanParams.limit || 10)) || 1,
-          },
-        };
-      }
-
-      return {
-        data: [responseData],
-        meta: {
-          total: 1,
+          total: responseData.length,
           page: cleanParams.page || 1,
           limit: cleanParams.limit || 10,
-          totalPages: 1,
+          totalPages: Math.ceil(responseData.length / (cleanParams.limit || 10)) || 1,
         },
       };
     }
 
-    if (responseData.meta) {
-      if (!responseData.meta.totalPages && responseData.meta.total) {
-        responseData.meta.totalPages = Math.ceil(
-          responseData.meta.total / (responseData.meta.limit || cleanParams.limit || 10)
-        );
-      }
-      if (!Array.isArray(responseData.data)) {
-        responseData.data = responseData.data ? [responseData.data] : [];
-      }
+    if (Array.isArray(responseData.data)) {
+      const dataArray = responseData.data;
+      return {
+        data: dataArray,
+        meta: {
+          total: responseData.total || dataArray.length,
+          page: cleanParams.page || 1,
+          limit: cleanParams.limit || 10,
+          totalPages: Math.ceil((responseData.total || dataArray.length) / (cleanParams.limit || 10)) || 1,
+        },
+      };
     }
 
-    return responseData;
-  } catch (error) {
-    console.error('Error fetching complaints:', error);
-    return {
-      data: [],
-      meta: {
-        total: 0,
-        page: 1,
-        limit: cleanParams.limit || 10,
-        totalPages: 0,
-      },
-    };
+    throw new Error('Unexpected complaints response shape.');
   }
+
+  if (!responseData.meta.totalPages && responseData.meta.total) {
+    responseData.meta.totalPages = Math.ceil(
+      responseData.meta.total / (responseData.meta.limit || cleanParams.limit || 10)
+    );
+  }
+  if (!Array.isArray(responseData.data)) {
+    responseData.data = responseData.data ? [responseData.data] : [];
+  }
+
+  return responseData;
 };
 
 export const fetchComplaintById = async (id: string) => {
@@ -256,7 +226,7 @@ export const fetchAdvancedStats = async () => {
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
-  const res = await apiClient.get('/statistics/advanced');
+  const res = await apiClient.get('/complaints/advanced-statistics');
   setCache(cacheKey, res.data);
   return res.data;
 };
@@ -326,9 +296,7 @@ export const uploadFile = async (file: File, complaintId?: string, commentId?: s
   if (complaintId) formData.append('complaintId', complaintId);
   if (commentId) formData.append('commentId', commentId);
 
-  const res = await apiClient.post('/attachments/upload', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const res = await apiClient.post('/attachments/upload', formData);
   if (complaintId) clearCache(`complaint_${complaintId}`);
   return res.data;
 };
@@ -400,9 +368,7 @@ export const fetchDepartments = async (facultyId: string) => {
 export const bulkImportUsers = async (file: File) => {
   const formData = new FormData();
   formData.append('file', file);
-  const res = await apiClient.post('/users/bulk-import', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
+  const res = await apiClient.post('/users/bulk-import', formData);
   clearCache();
   return res.data;
 };
@@ -439,8 +405,8 @@ export const changePassword = async (data: {
   return res.data;
 };
 
-export const updateProfile = async (data: any) => {
-  const res = await apiClient.patch('/users/profile', data);
+export const updateProfile = async (userId: string, data: any) => {
+  const res = await apiClient.patch(`/users/${encodeURIComponent(userId)}`, data);
   return res.data;
 };
 
@@ -449,10 +415,8 @@ export const fetchUserActivity = async () => {
   return res.data;
 };
 
-export const fetchRecentActivity = async (limit: number = 5) => {
-  const res = await apiClient.get('/notifications', {
-    params: { limit }
-  });
+export const fetchRecentActivity = async () => {
+  const res = await apiClient.get('/users/activity');
   return res.data;
 };
 
@@ -532,37 +496,17 @@ export async function fetchSystemSettings(): Promise<SystemSettings> {
   const cached = getCached<SystemSettings>(cacheKey);
   if (cached) return cached;
 
-  try {
-    const response = await apiClient.get('/settings');
-    setCache(cacheKey, response.data);
-    return response.data;
-  } catch (error: any) {
-    if (error?.response?.status === 404 || error?.response?.status === 500 || error?.type === 'network') {
-      console.warn('System settings endpoint not found. Using default fallbacks.');
-      return {
-        allowClassRepRegistration: true,
-        maintenanceMode: false,
-        emailNotifications: true,
-      };
-    }
-    throw error;
-  }
+  const response = await apiClient.get('/settings');
+  setCache(cacheKey, response.data);
+  return response.data;
 }
 
 export async function updateSystemSettings(
   settings: Partial<SystemSettings>
 ): Promise<SystemSettings> {
-  try {
-    const response = await apiClient.patch('/settings', settings);
-    clearCache('system_settings');
-    return response.data;
-  } catch (error: any) {
-    if (error?.response?.status === 404 || error?.type === 'network') {
-      console.warn('Backend update settings endpoint missing.');
-      return settings as SystemSettings;
-    }
-    throw error;
-  }
+  const response = await apiClient.patch('/settings', settings);
+  clearCache('system_settings');
+  return response.data;
 }
 
 // ============================================
@@ -625,11 +569,7 @@ export const uploadAnnouncementImage = async (file: File): Promise<UploadAnnounc
     const formData = new FormData();
     formData.append('image', file);
 
-    const response = await apiClient.post('/admin/announcements/upload-image', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await apiClient.post('/admin/announcements/upload-image', formData);
 
     return response.data;
   } catch (error: any) {
@@ -640,7 +580,9 @@ export const uploadAnnouncementImage = async (file: File): Promise<UploadAnnounc
 
 export const deleteAnnouncement = async (id: string): Promise<{ success: boolean; message: string }> => {
   try {
-    const response = await apiClient.delete(`/announcements/${id}`);
+    const response = await apiClient.delete(`/announcements/${id}`, {
+      params: { permanent: false },
+    });
     clearCache('announcements');
     return response.data;
   } catch (error: any) {
@@ -701,11 +643,7 @@ export const uploadUserAvatar = async (userId: string, file: File) => {
   const formData = new FormData();
   formData.append('avatar', file);
 
-  const res = await apiClient.post(`/users/${userId}/avatar`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const res = await apiClient.post(`/users/${userId}/avatar`, formData);
   clearCache(`user_${userId}`);
   return res.data;
 };
@@ -762,9 +700,7 @@ export const fetchComplaintAuditTrail = async (complaintId: string) => {
 // ============================================
 
 export function createBroadcastSocket(userId?: string) {
-  const socketUrl = (process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'https://src-management-backend.onrender.com')
-    .replace(/\/api$/, '')
-    .replace(/\/$/, '');
+  const socketUrl = getSocketBaseUrl();
 
   const socket = io(`${socketUrl}/broadcast`, {
     transports: ['websocket', 'polling'],
@@ -796,11 +732,7 @@ export const uploadComplaintFile = async (file: File): Promise<{
     const formData = new FormData();
     formData.append('image', file);
 
-    const response = await apiClient.post('/complaints/upload-image', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await apiClient.post('/complaints/upload-image', formData);
 
     return response.data;
   } catch (error: any) {

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { ImageIcon } from 'lucide-react';
+import { getApiOrigin } from '@/lib/api/config';
 
 interface AnnouncementImageProps {
   src: string;
@@ -28,13 +29,21 @@ export function AnnouncementImage({
       }
 
       if (src.startsWith('http://') || src.startsWith('https://')) {
-        setResolvedSrc(src);
+        const imageUrl = new URL(src);
+        const apiHost = new URL(getApiOrigin()).hostname;
+        if (
+          typeof window !== 'undefined' &&
+          window.location.protocol === 'https:' &&
+          imageUrl.hostname === apiHost
+        ) {
+          imageUrl.protocol = 'https:';
+        }
+        setResolvedSrc(imageUrl.toString());
         return;
       }
 
       if (src.startsWith('/uploads/')) {
-        const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'https://src-management-backend.onrender.com';
-        const baseUrl = apiBase.replace(/\/api\/?$/, '').replace(/\/$/, '');
+        const baseUrl = getApiOrigin();
         setResolvedSrc(`${baseUrl}${src}`);
         return;
       }

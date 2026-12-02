@@ -119,15 +119,25 @@ npm install
 
 ### 4. Configure Environment Variables
 
-Create a `.env.local` file in the project root.
+Copy `.env.example` to `.env.local` in the project root and set the backend URLs for your environment.
 
-Example:
+Local development:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:3001/api
+NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-Update the API URL to match your backend deployment when connecting to the production environment.
+Production (set these as Vercel environment variables for Production; use the local values above for Development):
+
+```env
+NEXT_PUBLIC_API_URL=https://src-management-backend.onrender.com/api
+NEXT_PUBLIC_SOCKET_URL=https://src-management-backend.onrender.com
+NEXT_PUBLIC_APP_URL=https://srcsazu.com
+```
+
+`NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_CDN_HOST`, and `NEXT_PUBLIC_SRC_LOGO` are optional. If the socket URL is omitted, the frontend derives the Socket.IO origin from `NEXT_PUBLIC_API_URL`. `NEXT_PUBLIC_API_BASE_URL` is accepted as a legacy alias, but new deployments should set only `NEXT_PUBLIC_API_URL`; the frontend normalizes either an API origin or an `/api` URL to exactly one `/api` prefix.
 
 Do not commit `.env.local` or expose private API keys and secrets in frontend environment variables.
 

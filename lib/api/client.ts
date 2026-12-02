@@ -4,35 +4,28 @@
 import axios, {
   AxiosError,
   AxiosInstance,
-  AxiosResponse,
   InternalAxiosRequestConfig,
 } from 'axios';
+import { getApiBaseUrl } from './config';
 
 const isBrowser = typeof window !== 'undefined';
 
-const defaultApiBase = isBrowser ? '/api' : 'https://src-management-backend.onrender.com';
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || defaultApiBase).replace(/\/$/, '');
-
 const apiClient: AxiosInstance = axios.create({
-  baseURL: API_BASE,
+  baseURL: getApiBaseUrl(),
   withCredentials: true,
   timeout: 15000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
-// Request interceptor � attach Authorization header from localStorage if present
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
     if (isBrowser) {
       try {
         const token = localStorage.getItem('src_token');
         if (token && token !== 'null' && token !== 'undefined' && config.headers) {
-          (config.headers as any).Authorization = `Bearer ${token}`;
+          config.headers.set('Authorization', `Bearer ${token}`);
         }
       } catch {
-        // ignore localStorage errors
+        // Storage may be unavailable in restricted browser contexts.
       }
     }
     return config;
@@ -40,15 +33,29 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// Response interceptor � dispatch global event on 401 so AuthProvider handles logout/navigation
 apiClient.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  (error: AxiosError<any>) => {
+  (response) => response,
+  (error: AxiosError) => {
     const status = error.response?.status;
     const url = error.config?.url || '';
-    if (status === 401 && isBrowser && !url.includes('/auth/login')) {
-      try { window.dispatchEvent(new CustomEvent('auth:unauthorized', { detail: { url } })); } catch {}
+    const isAuthenticationRequest =
+      url.includes('/auth/login') || url.includes('/auth/logout');
+
+    if (status === 401 && isBrowser && !isAuthenticationRequest) {
+      window.dispatchEvent(
+        new CustomEvent('auth:unauthorized', { detail: { url } }),
+      );
     }
+
+    if (status === 503 && isBrowser) {
+      window.dispatchEvent(
+        new CustomEvent('system:maintenance', { detail: { url } }),
+      );
+      if (window.location.pathname !== '/maintenance') {
+        window.location.assign('/maintenance');
+      }
+    }
+
     return Promise.reject(error);
   },
 );

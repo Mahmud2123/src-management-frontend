@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from '@/providers/auth';
+import { getSocketBaseUrl } from '@/lib/api/config';
 
 interface SocketContextType {
   notificationsSocket: Socket | null;
@@ -29,16 +30,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('src_token') : null;
     if (!user?.id || !token) return;
 
-    // Prefer an explicit socket URL; otherwise derive from client window.location when available.
-    let baseUrl = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || '';
-    if (!baseUrl && typeof window !== 'undefined') {
-      // Assume backend runs on the same host but different port in local dev (3001)
-      const loc = window.location.origin;
-      // If the frontend is on port 3000, assume API/socket on 3001; otherwise use same origin.
-      if (loc.includes(':3000')) baseUrl = loc.replace(':3000', ':3001');
-      else baseUrl = loc;
-    }
-    baseUrl = baseUrl.replace(/\/api$/, '').replace(/\/$/, '') || 'https://src-management-backend.onrender.com';
+    const baseUrl = getSocketBaseUrl();
 
     // Notifications namespace
     const notificationsInstance: Socket = io(`${baseUrl}/notifications`, {
@@ -81,14 +73,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     setComplaintsSocket(complaintsInstance);
 
     return () => {
-      try {
-        notificationsInstance.removeAllListeners();
-        notificationsInstance.disconnect();
-      } catch (e) {}
-      try {
-        complaintsInstance.removeAllListeners();
-        complaintsInstance.disconnect();
-      } catch (e) {}
+      notificationsInstance.removeAllListeners();
+      notificationsInstance.disconnect();
+      complaintsInstance.removeAllListeners();
+      complaintsInstance.disconnect();
       setNotificationsSocket(null);
       setComplaintsSocket(null);
       setIsConnectedNotifications(false);

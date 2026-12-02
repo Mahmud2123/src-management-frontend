@@ -1,15 +1,6 @@
 // lib/api/push.ts
 // Dedicated push subscribe helper that posts a normalized subscription to the backend
-
-const getApiBaseUrl = () => {
-  const base = (process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '/api').replace(/\/$/, '');
-  return base || '/api';
-};
-
-const apiUrl = (path: string) => {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  return `${getApiBaseUrl()}${normalizedPath}`;
-};
+import { getApiUrl } from './config';
 
 const toBase64Url = (ab: ArrayBuffer | null) => {
   if (!ab) return null;
@@ -46,7 +37,7 @@ export async function subscribeToPush(subscription: any) {
   const headers: any = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(apiUrl('/push/subscribe'), {
+  const res = await fetch(getApiUrl('/push/subscribe'), {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
@@ -62,7 +53,7 @@ export async function subscribeToPush(subscription: any) {
 }
 
 export async function getVapidPublicKey() {
-  const res = await fetch(apiUrl('/push/public-key'));
+  const res = await fetch(getApiUrl('/push/public-key'));
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`VAPID key fetch failed ${res.status}: ${text.slice(0, 400)}`);
@@ -78,7 +69,7 @@ export async function unsubscribeFromPush(endpoint: string) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('src_token') : null;
   const headers: any = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(apiUrl('/push/unsubscribe'), {
+  const res = await fetch(getApiUrl('/push/unsubscribe'), {
     method: 'DELETE',
     headers,
     credentials: 'include',

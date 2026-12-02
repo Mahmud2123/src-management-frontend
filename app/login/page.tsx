@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { UniversityBranding } from '@/components/UniversityBranding';
 import { toast } from 'sonner';
 import { Mail, Lock, AlertCircle, ArrowRight, Eye, EyeOff, XCircle } from 'lucide-react';
+import { getSafeRedirectPath } from '@/lib/auth/redirect';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
-  const redirect = searchParams.get('redirect') || '/dashboard';
+  const redirect = getSafeRedirectPath(searchParams.get('redirect'));
   const sessionExpired = searchParams.get('session') === 'expired';
   const unauthorized = searchParams.get('unauthorized') === 'true';
 

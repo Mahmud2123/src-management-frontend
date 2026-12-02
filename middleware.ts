@@ -1,14 +1,15 @@
 ﻿// middleware.ts
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { getApiBaseUrl } from './lib/api/config';
 
 // Public routes
 const publicRoutes = [
   '/',
   '/login',
   '/register',
-  '/forgot-password',
-  '/reset-password',
+  '/auth/forgot-password',
+  '/auth/reset-password',
   '/verify-reset',
   '/maintenance',
   '/unauthorized',
@@ -48,11 +49,11 @@ export async function middleware(request: NextRequest) {
   }
 
   // Determine backend API base for server-to-server calls (middleware runs on server)
-  const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'https://src-management-backend.onrender.com';
+  const apiBase = getApiBaseUrl();
 
   // Fetch maintenance status (cache for short time by module-level variable)
   try {
-    const statusRes = await fetch(`${API_BASE}/settings/public`, { cache: 'no-store' });
+    const statusRes = await fetch(`${apiBase}/settings/public`, { cache: 'no-store' });
     if (statusRes.ok) {
       const data = await statusRes.json();
       const maintenance = !!data?.maintenanceMode;
@@ -79,7 +80,7 @@ export async function middleware(request: NextRequest) {
 
         // Verify token with backend verify-admin endpoint
         try {
-          const verifyRes = await fetch(`${API_BASE}/api/auth/verify-admin`, {
+          const verifyRes = await fetch(`${apiBase}/auth/verify-admin`, {
             method: 'GET',
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             cache: 'no-store',

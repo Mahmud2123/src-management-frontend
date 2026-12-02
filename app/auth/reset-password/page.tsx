@@ -106,7 +106,7 @@ export default function ResetPasswordPage() {
         description: 'You can now login with your new password.',
         duration: 3000,
       });
-      setTimeout(() => router.push('/auth'), 2000);
+      setTimeout(() => router.push('/login'), 2000);
     } catch (err: any) {
       toast.error('Reset Failed', {
         description: err.customMessage || err.message || 'Unable to reset password. Please try again.',
@@ -154,7 +154,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-md relative z-10">
         {/* Back Button */}
         <button
-          onClick={() => step === 'reset' ? setStep('verify') : router.push('/auth')}
+          onClick={() => step === 'reset' ? setStep('verify') : router.push('/login')}
           className="mb-6 flex items-center gap-2 text-green-200 hover:text-white font-medium transition-colors group"
         >
           <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
