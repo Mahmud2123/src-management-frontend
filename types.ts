@@ -1,12 +1,13 @@
 // Role enum matching backend database schema
 export type Role =
+  | 'DEVELOPER'
   | 'SUPER_ADMIN'
-  | 'SRC_EXECUTIVE'
+  | 'ADMIN'
   | 'SRC_MEMBER'
   | 'ICT_UNIT'
   | 'SECURITY_UNIT'
   | 'HOSTEL_MANAGEMENT_UNIT'
-  | 'SENATE_UNIT'
+  | 'DEANEARY'
   | 'CLASS_REP'
   | 'STUDENT';
 

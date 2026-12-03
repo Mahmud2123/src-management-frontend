@@ -1,7 +1,8 @@
 // lib/api/index.ts
 import { io } from 'socket.io-client';
+import axios from 'axios';
 import apiClient from './client2';
-import { getSocketBaseUrl } from './config';
+import { getApiBaseUrl, getSocketBaseUrl } from './config';
 import type {
   Announcement,
   AnnouncementResponse,
@@ -23,6 +24,12 @@ export interface SystemSettings {
   maintenanceMode: boolean;
   emailNotifications: boolean;
 }
+
+export const fetchSystemHealth = async () => {
+  const backendOrigin = getApiBaseUrl().replace(/\/api\/?$/, '');
+  const response = await axios.get(`${backendOrigin}/health`, { timeout: 10000 });
+  return response.data as { status: 'ok' | 'error'; database: 'connected' | 'unavailable' };
+};
 
 // ✅ Cache for frequently requested data
 const cache = new Map<string, { data: any; timestamp: number }>();
@@ -327,6 +334,12 @@ export const fetchUsers = async () => {
 
 export const updateUserRole = async (userId: string, role: string) => {
   const res = await apiClient.patch(`/users/${userId}/role`, { role });
+  clearCache();
+  return res.data;
+};
+
+export const transferAdminRole = async (outgoingAdminId: string, incomingUserId: string) => {
+  const res = await apiClient.post('/users/admin-succession', { outgoingAdminId, incomingUserId });
   clearCache();
   return res.data;
 };

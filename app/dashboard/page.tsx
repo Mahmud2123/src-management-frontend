@@ -9,7 +9,8 @@ import { Card } from '@/components/Card';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { useRouter } from 'next/navigation';
-import { fetchAnnouncements } from '@/lib/api';
+import { fetchAnnouncements, fetchSystemHealth } from '@/lib/api';
+import { canManageSystemOwnership, canManageUsers, getRoleDisplayName, isSrcAdministrator } from '@/lib/auth/role';
 import {
   FileText, Clock, CheckCircle, TrendingUp,
   Plus, Users, ShieldAlert, Building, BookOpen,
@@ -23,7 +24,9 @@ export default function DashboardPage() {
 
   // Strict role checking matching the sidebar hierarchy
   const userRole = user?.role ? String(user.role).toUpperCase() : 'STUDENT';
-  const isAdmin = ['SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN', 'SRC_MEMBER', 'SRC_EXECUTIVE'].includes(userRole);
+  const isAdmin = isSrcAdministrator(userRole);
+  const isSystemOwner = canManageSystemOwnership(userRole);
+  const isDeveloper = userRole === 'DEVELOPER';
   const isStudentOrRep = ['STUDENT', 'CLASS_REP'].includes(userRole);
 
   // Fetch announcements for marquee
@@ -32,6 +35,14 @@ export default function DashboardPage() {
     queryFn: fetchAnnouncements,
     refetchInterval: 30000,
     staleTime: 10000,
+  });
+
+  const { data: systemHealth, isLoading: healthLoading, isError: healthError } = useQuery({
+    queryKey: ['developer-system-health'],
+    queryFn: fetchSystemHealth,
+    enabled: isDeveloper,
+    refetchInterval: 60000,
+    retry: false,
   });
 
   // Get the latest active announcement for marquee
@@ -164,7 +175,7 @@ export default function DashboardPage() {
               </h1>
               
               <p className="text-green-100 text-sm sm:text-base font-medium leading-relaxed">
-                {isAdmin 
+                {user?.role && ['DEVELOPER', 'SUPER_ADMIN', 'ADMIN'].includes(user.role) ? getRoleDisplayName(user.role) : isAdmin
                   ? 'You are logged into the Administrative Command Center. Monitor student feedback, manage submissions, verify reports, and broadcast live alerts.'
                   : 'Access institutional resources, connect with university leadership, and submit academic or welfare complaints effortlessly.'}
               </p>
@@ -410,6 +421,7 @@ export default function DashboardPage() {
               </Card>
 
               {/* 2. User Management */}
+              {canManageUsers(userRole) && (
               <Card 
                 onClick={() => router.push('/users')}
                 className="p-6 border-0 shadow-md rounded-3xl bg-white space-y-4 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
@@ -427,8 +439,10 @@ export default function DashboardPage() {
                   </p>
                 </div>
               </Card>
+              )}
 
               {/* 3. Audit Logs */}
+              {isSystemOwner && (
               <Card 
                 onClick={() => router.push('/audit-logs')}
                 className="p-6 border-0 shadow-md rounded-3xl bg-white space-y-4 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"
@@ -446,6 +460,22 @@ export default function DashboardPage() {
                   </p>
                 </div>
               </Card>
+              )}
+
+              {/* 4. Global Statistics */}
+              {isDeveloper && (
+                <Card className="p-6 border-0 shadow-md rounded-3xl bg-white space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-black text-gray-900">System Health</h3>
+                    <Activity className="w-5 h-5 text-green-700" />
+                  </div>
+                  <p className="text-sm text-gray-600">
+                    {healthLoading ? 'Checking backend…' : healthError || systemHealth?.status !== 'ok'
+                      ? 'Backend or database health check is unavailable.'
+                      : 'Backend and database are responding normally.'}
+                  </p>
+                </Card>
+              )}
 
               {/* 4. Global Statistics */}
               <Card 

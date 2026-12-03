@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { fetchCategories } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/providers/auth';
+import { isSrcAdministrator } from '@/lib/auth/role';
 import { Complaint } from '@/types';
 import { getComplaintStatusClasses, getComplaintStatusLabel } from '@/lib/complaint-status';
 import { useRouter } from 'next/navigation';
@@ -63,7 +64,7 @@ export default function ComplaintsPage() {
 
   useEffect(() => {
     if (user?.role) {
-      if (['ADMIN', 'SRC_MEMBER', 'SRC_EXECUTIVE'].includes(user.role)) {
+      if (isSrcAdministrator(user.role)) {
         setRoleFilter('ALL');
       } else {
         setRoleFilter('MINE');
@@ -138,7 +139,7 @@ export default function ComplaintsPage() {
   }, [complaints]);
 
   const canSwitchViewScope = Boolean(
-    user?.role && ['ADMIN', 'SRC_MEMBER', 'SRC_EXECUTIVE'].includes(user.role)
+    user?.role && isSrcAdministrator(user.role)
   );
 
   const canCreateComplaint = Boolean(

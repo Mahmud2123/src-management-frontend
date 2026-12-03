@@ -15,6 +15,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSocket } from '@/providers/socket';
 import type { Role } from '@/types';
+import { canManageSystemOwnership, canManageUsers, isSrcAdministrator } from '@/lib/auth/role';
 
 function SidebarNavList({ 
   onNavigate,
@@ -46,9 +47,9 @@ function SidebarNavList({
   const role = (user?.role as Role) || 'STUDENT';
   
   // ✅ STRICT ROLE DEFINITIONS
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isSuperAdmin = canManageSystemOwnership(role);
   const isSrcMember = role === 'SRC_MEMBER';
-  const isSRC = isSuperAdmin || isSrcMember;
+  const isSRC = isSrcAdministrator(role);
   const isPersonalUser = ['STUDENT', 'CLASS_REP'].includes(role);
   const isClassRep = role === 'CLASS_REP';
 
@@ -56,7 +57,7 @@ function SidebarNavList({
     'ICT_UNIT', 
     'SECURITY_UNIT', 
     'HOSTEL_MANAGEMENT_UNIT', 
-    'SENATE_UNIT'
+    'DEANEARY'
   ].includes(role);
 
   // ✅ NAVIGATION WITH STRICT ROLE-BASED VISIBILITY
@@ -82,7 +83,7 @@ function SidebarNavList({
     { name: 'Executive Council', icon: Crown, path: '/excos', show: isSRC },
     
     // 🔒 SUPER ADMIN ONLY - Strictly restricted
-    { name: 'Users Management', icon: Users, path: '/users', show: isSuperAdmin },
+    { name: 'Users Management', icon: Users, path: '/users', show: canManageUsers(role) },
     { name: 'Audit Logs', icon: Activity, path: '/audit-logs', show: isSuperAdmin },
     { name: 'Settings', icon: Settings, path: '/settings', show: isSuperAdmin },
   ];
@@ -179,16 +180,16 @@ export default function Sidebar() {
   }, []);
 
   const userRole = (user?.role as Role) || 'STUDENT';
-  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+  const isSuperAdmin = canManageSystemOwnership(userRole);
   const isSrcMember = userRole === 'SRC_MEMBER';
-  const isSRC = isSuperAdmin || isSrcMember;
-  const isAdminUser = ['SUPER_ADMIN', 'ADMIN', 'SYSTEM_ADMIN'].includes(userRole);
+  const isSRC = isSrcAdministrator(userRole);
+  const isAdminUser = canManageUsers(userRole);
 
   const isUnitStaff = [
     'ICT_UNIT',
     'SECURITY_UNIT',
     'HOSTEL_MANAGEMENT_UNIT',
-    'SENATE_UNIT',
+    'DEANEARY',
   ].includes(userRole);
 
   // Fetch complaint stats for banner/badge (available to SRC and unit staff)
@@ -287,6 +288,10 @@ export default function Sidebar() {
     switch (role) {
       case 'SUPER_ADMIN':
         return { label: 'SUPER ADMIN', color: 'bg-purple-100 text-purple-800 border-purple-200', icon: KeyRound };
+      case 'DEVELOPER':
+        return { label: 'DEVELOPER', color: 'bg-slate-100 text-slate-800 border-slate-200', icon: KeyRound };
+      case 'ADMIN':
+        return { label: 'SRC PRESIDENT', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: ShieldCheck };
       case 'SRC_MEMBER':
         return { label: 'SRC MEMBER', color: 'bg-green-100 text-green-800 border-green-200', icon: Shield };
       case 'ICT_UNIT':
@@ -295,8 +300,8 @@ export default function Sidebar() {
         return { label: 'SECURITY UNIT', color: 'bg-red-100 text-red-800 border-red-200', icon: Shield };
       case 'HOSTEL_MANAGEMENT_UNIT':
         return { label: 'HOSTEL UNIT', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', icon: Building2 };
-      case 'SENATE_UNIT':
-        return { label: 'SENATE UNIT', color: 'bg-amber-100 text-amber-800 border-amber-200', icon: Landmark };
+      case 'DEANEARY':
+        return { label: 'DEANEARY', color: 'bg-amber-100 text-amber-800 border-amber-200', icon: Landmark };
       case 'CLASS_REP':
         return { label: 'CLASS REP', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', icon: GraduationCap };
       case 'STUDENT':

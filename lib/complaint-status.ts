@@ -56,11 +56,11 @@ export function getNextComplaintStatuses(
     'ICT_UNIT',
     'SECURITY_UNIT',
     'HOSTEL_MANAGEMENT_UNIT',
-    'SENATE_UNIT',
+    'DEANEARY',
   ];
   if (!role || !managers.includes(role)) return [];
   if (
-    ['ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'SENATE_UNIT'].includes(role) &&
+    ['ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'DEANEARY'].includes(role) &&
     assignedUnit !== role
   ) return [];
 

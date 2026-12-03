@@ -3,6 +3,7 @@
 import { use, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/providers/auth';
+import { isSrcAdministrator } from '@/lib/auth/role';
 import { Button } from '@/components/Button';
 import { Badge } from '@/components/Badge';
 import { Card } from '@/components/Card';
@@ -57,7 +58,7 @@ export default function SuggestionDetailPage({ params }: { params: Promise<{ id:
   if (isLoading) return <div className="p-10 text-center animate-pulse">Loading discussion...</div>;
   if (isError || !suggestion) return <div className="p-10 text-center text-red-500">Suggestion not found.</div>;
 
-  const canModerate = ['ADMIN', 'SRC_MEMBER', 'SRC_EXECUTIVE'].includes(user?.role || '');
+  const canModerate = isSrcAdministrator(user?.role || '');
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-8 min-h-screen pb-20">

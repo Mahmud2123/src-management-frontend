@@ -22,7 +22,7 @@ export default function SettingsPage() {
 
   // Maintenance controls are available only to the exact Super Admin role.
   const normalizedRole = user?.role ? String(user.role).toUpperCase().trim() : '';
-  const isAdmin = normalizedRole === 'SUPER_ADMIN';
+  const isAdmin = normalizedRole === 'SUPER_ADMIN' || normalizedRole === 'DEVELOPER';
 
   // Prevent duplicate toasts using a ref lock
   useEffect(() => {

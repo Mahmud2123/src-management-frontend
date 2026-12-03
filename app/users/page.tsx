@@ -26,13 +26,15 @@ import {
   resetUserPassword,
   bulkImportUsers,
   uploadUserAvatar,
-  updateUser
+  updateUser,
+  transferAdminRole,
 } from '@/lib/api';
 import { useRouter } from 'next/navigation';
 import EditUserModal from '@/components/EditUserModal';
 import AvatarImage from '@/components/AvatarImage';
 import { useAuth } from '@/providers/auth';
 import type { Role } from '@/types';
+import { canManageSystemOwnership, canManageUsers, getRoleDisplayName } from '@/lib/auth/role';
 
 interface User {
   id: string;
@@ -55,12 +57,14 @@ interface User {
 }
 
 const ALL_ROLES: { value: Role; label: string }[] = [
+  { value: 'DEVELOPER', label: 'Developer' },
   { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'ADMIN', label: 'SRC President / Admin' },
   { value: 'SRC_MEMBER', label: 'SRC Member' },
   { value: 'ICT_UNIT', label: 'ICT Unit Staff' },
   { value: 'SECURITY_UNIT', label: 'Security Unit Staff' },
   { value: 'HOSTEL_MANAGEMENT_UNIT', label: 'Hostel Unit Staff' },
-  { value: 'SENATE_UNIT', label: 'Senate Unit Staff' },
+  { value: 'DEANEARY', label: 'Deanery Unit Staff' },
   { value: 'CLASS_REP', label: 'Class Rep' },
   { value: 'STUDENT', label: 'Student' },
 ];
@@ -82,16 +86,25 @@ export default function UsersManagementPage() {
   const [showAvatarUpload, setShowAvatarUpload] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [limit] = useState(20);
+  const [showSuccession, setShowSuccession] = useState(false);
+  const [outgoingAdminId, setOutgoingAdminId] = useState('');
+  const [incomingUserId, setIncomingUserId] = useState('');
 
   const userRole = (user?.role as Role) || 'STUDENT';
-  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+  const isSuperAdmin = canManageSystemOwnership(userRole);
+  const canManage = canManageUsers(userRole);
+  const availableRoles = useMemo(() => ALL_ROLES.filter(({ value }) => {
+    if (userRole === 'DEVELOPER') return true;
+    if (userRole === 'SUPER_ADMIN') return value !== 'DEVELOPER' && value !== 'SUPER_ADMIN';
+    return !['DEVELOPER', 'SUPER_ADMIN', 'ADMIN'].includes(value);
+  }), [userRole]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Data Fetching with pagination
   const { data: rawUsers, isLoading: usersLoading, refetch, isFetching } = useQuery({
     queryKey: ['users', page, limit],
     queryFn: fetchUsers,
-    enabled: !!user && isSuperAdmin,
+    enabled: !!user && canManage,
     staleTime: 30000,
   });
 
@@ -195,9 +208,23 @@ export default function UsersManagementPage() {
     },
   });
 
+  const successionMutation = useMutation({
+    mutationFn: () => transferAdminRole(outgoingAdminId, incomingUserId),
+    onSuccess: () => {
+      toast.success('SRC President role transferred successfully');
+      setShowSuccession(false);
+      setOutgoingAdminId('');
+      setIncomingUserId('');
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (error: any) => toast.error('Role transfer failed', {
+      description: error.response?.data?.message || error.message || 'Could not transfer the role',
+    }),
+  });
+
   useEffect(() => {
-    if (!authLoading && (!user || userRole !== 'SUPER_ADMIN')) {
-      toast.error('Unauthorized Access - Super Admin Privilege Required');
+    if (!authLoading && (!user || !canManageUsers(userRole))) {
+      toast.error('Unauthorized Access - Administrator Privilege Required');
       router.push('/dashboard');
     }
   }, [user, authLoading, router, userRole]);
@@ -262,12 +289,14 @@ export default function UsersManagementPage() {
 
   const getRoleBadgeStyle = useCallback((role: Role) => {
     switch (role) {
+      case 'DEVELOPER': return 'bg-slate-100 text-slate-800 border-slate-200';
       case 'SUPER_ADMIN': return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'ADMIN': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
       case 'SRC_MEMBER': return 'bg-green-100 text-green-800 border-green-200';
       case 'ICT_UNIT': return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'SECURITY_UNIT': return 'bg-red-100 text-red-800 border-red-200';
       case 'HOSTEL_MANAGEMENT_UNIT': return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      case 'SENATE_UNIT': return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'DEANEARY': return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'CLASS_REP': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
       default: return 'bg-gray-100 text-gray-800 border-gray-200';
     }
@@ -307,7 +336,7 @@ export default function UsersManagementPage() {
     return <LoadingState message="Verifying Privileges & Loading Users..." />;
   }
 
-  if (!user || userRole !== 'SUPER_ADMIN') {
+  if (!user || !canManage) {
     return <AccessDenied />;
   }
 
@@ -327,6 +356,11 @@ export default function UsersManagementPage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {isSuperAdmin && (
+              <Button variant="secondary" onClick={() => setShowSuccession(true)} className="text-sm px-3 py-2">
+                Transfer SRC President Role
+              </Button>
+            )}
             <Button 
               variant="secondary" 
               onClick={() => refetch()} 
@@ -356,8 +390,14 @@ export default function UsersManagementPage() {
           {[
             { label: 'Total Accounts', value: users.length, color: 'bg-blue-50 text-blue-800', icon: Users },
             { label: 'Students & Reps', value: users.filter((u: any) => ['STUDENT', 'CLASS_REP'].includes(u.role)).length, color: 'bg-gray-100 text-gray-800', icon: GraduationCap },
-            { label: 'SRC & Units Staff', value: users.filter((u: any) => ['SRC_MEMBER', 'ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'SENATE_UNIT'].includes(u.role)).length, color: 'bg-green-50 text-green-800', icon: Shield },
-            { label: 'Super Admins', value: users.filter((u: any) => u.role === 'SUPER_ADMIN').length, color: 'bg-purple-50 text-purple-800', icon: KeyRound },
+            { label: 'SRC & Units Staff', value: users.filter((u: any) => ['SRC_MEMBER', 'ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'DEANEARY'].includes(u.role)).length, color: 'bg-green-50 text-green-800', icon: Shield },
+            ...(userRole === 'DEVELOPER' ? [
+              { label: 'Developers', value: users.filter((u: any) => u.role === 'DEVELOPER').length, color: 'bg-slate-100 text-slate-800', icon: KeyRound },
+            ] : []),
+            ...(isSuperAdmin ? [
+              { label: 'Super Admins', value: users.filter((u: any) => u.role === 'SUPER_ADMIN').length, color: 'bg-purple-50 text-purple-800', icon: KeyRound },
+              { label: 'SRC Presidents', value: users.filter((u: any) => u.role === 'ADMIN').length, color: 'bg-emerald-50 text-emerald-800', icon: Shield },
+            ] : []),
           ].map((stat, idx) => (
             <Card key={idx} className="p-4 border-0 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center gap-3">
@@ -393,7 +433,7 @@ export default function UsersManagementPage() {
               className="px-4 py-2.5 sm:py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:border-green-700 outline-none transition-all text-gray-900 font-medium text-sm"
             >
               <option value="">Filter By Role (All Roles)</option>
-              {ALL_ROLES.map((r) => (
+              {availableRoles.map((r) => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
@@ -502,7 +542,7 @@ export default function UsersManagementPage() {
                               className="px-2 py-1 text-[10px] sm:text-xs border-2 border-green-600 rounded-lg font-semibold focus:outline-none bg-white"
                             >
                               <option value="">Change...</option>
-                              {ALL_ROLES.map((r) => (
+                              {availableRoles.map((r) => (
                                 <option key={r.value} value={r.value}>{r.label}</option>
                               ))}
                             </select>
@@ -523,7 +563,7 @@ export default function UsersManagementPage() {
                           </div>
                         ) : (
                           <Badge className={`${getRoleBadgeStyle(u.role)} border px-2 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-semibold inline-block`}>
-                            {u.role.replace(/_/g, ' ')}
+                            {getRoleDisplayName(u.role)}
                           </Badge>
                         )}
                       </td>
@@ -564,6 +604,34 @@ export default function UsersManagementPage() {
       />
 
       {/* Create User Modal */}
+      {showSuccession && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-lg space-y-4 p-6">
+            <h2 className="text-lg font-bold text-gray-900">Transfer SRC President Role</h2>
+            <p className="text-sm text-gray-600">The outgoing account will become an SRC Member. The incoming account must be active.</p>
+            <label className="block text-sm font-medium text-gray-700">Current SRC President
+              <select className="mt-1 w-full rounded-lg border p-2" value={outgoingAdminId} onChange={(e) => setOutgoingAdminId(e.target.value)}>
+                <option value="">Select current President</option>
+                {users.filter((u: User) => u.role === 'ADMIN' && u.isActive).map((u: User) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-medium text-gray-700">Incoming SRC President
+              <select className="mt-1 w-full rounded-lg border p-2" value={incomingUserId} onChange={(e) => setIncomingUserId(e.target.value)}>
+                <option value="">Select active user</option>
+                {users.filter((u: User) => u.isActive && !['DEVELOPER', 'SUPER_ADMIN', 'ADMIN'].includes(u.role)).map((u: User) => <option key={u.id} value={u.id}>{u.name} · {getRoleDisplayName(u.role)}</option>)}
+              </select>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setShowSuccession(false)}>Cancel</Button>
+              <Button disabled={!outgoingAdminId || !incomingUserId || successionMutation.isPending} onClick={() => successionMutation.mutate()}>
+                {successionMutation.isPending ? 'Transferring...' : 'Transfer Role'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Create User Modal */}
       {showCreateModal && (
         <CreateUserModal
           onClose={() => setShowCreateModal(false)}
@@ -572,6 +640,7 @@ export default function UsersManagementPage() {
             refetch();
           }}
           createUserMutation={createUserMutation}
+          availableRoles={availableRoles}
         />
       )}
 
@@ -596,6 +665,7 @@ export default function UsersManagementPage() {
             queryClient.invalidateQueries({ queryKey: ['users'] });
           }}
           updateUserMutation={updateUserMutation}
+          availableRoles={availableRoles}
         />
       )}
     </div>
@@ -606,11 +676,13 @@ export default function UsersManagementPage() {
 function CreateUserModal({ 
   onClose, 
   onSuccess, 
-  createUserMutation 
+  createUserMutation,
+  availableRoles,
 }: { 
   onClose: () => void; 
   onSuccess: () => void;
   createUserMutation: any;
+  availableRoles: { value: Role; label: string }[];
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -637,7 +709,7 @@ function CreateUserModal({
     staleTime: 60000,
   });
 
-  const isStaffRole = ['ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'SENATE_UNIT', 'SRC_MEMBER', 'SUPER_ADMIN'].includes(formData.role);
+  const isStaffRole = ['DEVELOPER', 'SUPER_ADMIN', 'ADMIN', 'ICT_UNIT', 'SECURITY_UNIT', 'HOSTEL_MANAGEMENT_UNIT', 'DEANEARY', 'SRC_MEMBER'].includes(formData.role);
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -705,7 +777,7 @@ function CreateUserModal({
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as Role })}
                 className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:border-green-700 outline-none transition-all text-gray-900 font-medium text-sm"
               >
-                {ALL_ROLES.map((r) => (
+                {availableRoles.map((r) => (
                   <option key={r.value} value={r.value}>{r.label}</option>
                 ))}
               </select>

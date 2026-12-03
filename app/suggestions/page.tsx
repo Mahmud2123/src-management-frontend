@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { fetchSuggestions, toggleSuggestionUpvote, verifySuggestion } from '@/lib/api';
 import SuggestionSkeleton from './SuggestionSkeleton';
 import { useAuth } from '@/providers/auth';
+import { isSrcAdministrator } from '@/lib/auth/role';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -94,7 +95,7 @@ export default function SuggestionFeed() {
     : (suggestions as any)?.data || [];
 
   const userRole = user?.role?.toUpperCase() || '';
-  const canModerate = ['ADMIN', 'SRC_MEMBER', 'SRC_EXECUTIVE', 'SUPER_ADMIN'].includes(userRole);
+  const canModerate = isSrcAdministrator(userRole);
 
   // Allow any logged-in user (or explicitly STUDENT / non-moderator role) to see the Share Idea button
   const canCreateSuggestion = Boolean(user);

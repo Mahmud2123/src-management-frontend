@@ -7,20 +7,9 @@ import { toast } from 'sonner';
 import { fetchFaculties, fetchDepartments } from '@/lib/api';
 import type { Role } from '@/types';
 
-const ALL_ROLES: { value: Role; label: string }[] = [
-  { value: 'SUPER_ADMIN', label: 'Super Admin' },
-  { value: 'SRC_MEMBER', label: 'SRC Member' },
-  { value: 'ICT_UNIT', label: 'ICT Unit Staff' },
-  { value: 'SECURITY_UNIT', label: 'Security Unit Staff' },
-  { value: 'HOSTEL_MANAGEMENT_UNIT', label: 'Hostel Unit Staff' },
-  { value: 'SENATE_UNIT', label: 'Senate Unit Staff' },
-  { value: 'CLASS_REP', label: 'Class Rep' },
-  { value: 'STUDENT', label: 'Student' },
-];
-
 const STUDENT_LEVELS = ['100L','200L','300L','400L','500L','600L'];
 
-export default function EditUserModal({ user, onClose, updateUserMutation }: any) {
+export default function EditUserModal({ user, onClose, updateUserMutation, availableRoles }: any) {
   const [formData, setFormData] = useState({
     name: user.name || '',
     email: user.email || '',
@@ -159,7 +148,7 @@ export default function EditUserModal({ user, onClose, updateUserMutation }: any
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as Role })}
                 className="w-full px-4 py-3 bg-gray-50 border-2 border-gray-200 rounded-xl focus:bg-white focus:border-green-700 outline-none transition-all text-gray-900 font-medium text-sm"
               >
-                {ALL_ROLES.map((r) => (
+                {availableRoles.map((r: { value: Role; label: string }) => (
                   <option key={r.value} value={r.value}>{r.label}</option>
                 ))}
               </select>

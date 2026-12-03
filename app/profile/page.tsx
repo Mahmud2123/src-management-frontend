@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import apiClient from '@/lib/api/client2';
 import { useQueryClient } from '@tanstack/react-query';
 import AvatarImage from '@/components/AvatarImage';
+import { getRoleDisplayName } from '@/lib/auth/role';
 
 export default function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -142,12 +143,14 @@ export default function ProfilePage() {
 
   const getRoleBadgeStyle = (role: string = '') => {
     switch (role.toUpperCase()) {
+      case 'DEVELOPER': return 'bg-slate-100 text-slate-800 border-slate-200';
       case 'SUPER_ADMIN': return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'ADMIN': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
       case 'SRC_MEMBER': return 'bg-green-100 text-green-800 border-green-200';
       case 'ICT_UNIT': return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'SECURITY_UNIT': return 'bg-red-100 text-red-800 border-red-200';
       case 'HOSTEL_MANAGEMENT_UNIT': return 'bg-indigo-100 text-indigo-800 border-indigo-200';
-      case 'SENATE_UNIT': return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'DEANEARY': return 'bg-amber-100 text-amber-800 border-amber-200';
       case 'CLASS_REP': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
       default: return 'bg-gray-100 text-gray-800 border-gray-200';
     }
@@ -279,7 +282,7 @@ export default function ProfilePage() {
             <div className="flex flex-wrap items-center gap-2 justify-center sm:justify-start">
               <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${getRoleBadgeStyle(user?.role)}`}>
                 <Shield className="w-3.5 h-3.5" />
-                {user?.role ? user.role.replace(/_/g, ' ') : 'STUDENT'}
+                {user?.role ? getRoleDisplayName(user.role) : 'STUDENT'}
               </span>
               {user?.level && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border bg-blue-100 text-blue-800 border-blue-200">

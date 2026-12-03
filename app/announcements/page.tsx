@@ -43,7 +43,7 @@ export default function AnnouncementsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const isSuperAdmin = ['DEVELOPER', 'SUPER_ADMIN', 'ADMIN'].includes(user?.role || '');
 
   // State
   const [search, setSearch] = useState('');

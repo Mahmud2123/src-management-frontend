@@ -67,9 +67,7 @@ apiClient.interceptors.response.use(
 
 export default apiClient;
 
-export const canEditUsers = (role: string) => role === 'SUPER_ADMIN';
-export const canCreateUsers = (role: string) => role === 'SUPER_ADMIN' || role === 'CLASS_REP';
-export const canAssignDepartments = (role: string) => role === 'SUPER_ADMIN';
+export { canEditUsers, canCreateUsers, canAssignDepartments } from '@/lib/auth/role';
 
 export const getErrorMessage = (errorData: any): string => {
   if (!errorData) return 'An unexpected error occurred.';

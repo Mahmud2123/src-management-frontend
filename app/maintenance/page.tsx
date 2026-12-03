@@ -42,7 +42,7 @@ export default function MaintenancePage() {
 
         <h1 className="text-2xl font-bold text-white mb-2 tracking-tight">System Under Maintenance</h1>
         <p className="text-slate-400 text-sm mb-8 leading-relaxed">
-          The portal is undergoing scheduled maintenance. Only the Super Admin can sign in until service resumes.
+          The portal is undergoing scheduled maintenance. Developers and Super Admins can sign in until service resumes.
         </p>
 
         <div className="space-y-3">
@@ -60,7 +60,7 @@ export default function MaintenancePage() {
             className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium rounded-xl text-sm transition-colors flex items-center justify-center gap-2"
           >
             <LogOut className="w-4 h-4 text-slate-400" />
-            Super Admin Sign In
+            Administrator Sign In
           </button>
         </div>
 
