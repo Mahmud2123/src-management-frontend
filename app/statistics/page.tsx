@@ -73,8 +73,8 @@ export default function GlobalStats() {
       bg: 'bg-yellow-50/80',
     },
     { 
-      title: 'Pending', 
-      value: stats?.pending || 0, 
+      title: 'Submitted',
+      value: stats?.submitted ?? 0,
       icon: AlertTriangle, 
       color: COLORS.danger, 
       bg: 'bg-rose-50/80',
@@ -335,10 +335,10 @@ export default function GlobalStats() {
           <h3 className="text-xl font-bold text-gray-900 mb-4">Status Overview</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Pending', value: stats.pending || 0, color: COLORS.warning },
+              { label: 'Submitted', value: stats.submitted || 0, color: COLORS.warning },
+              { label: 'Under Review', value: stats.underReview || 0, color: COLORS.purple },
               { label: 'In Progress', value: stats.inProgress || 0, color: COLORS.info },
               { label: 'Resolved', value: stats.resolved || 0, color: COLORS.success },
-              { label: 'Rejected', value: stats.rejected || 0, color: COLORS.danger },
             ].map((item) => (
               <div key={item.label} className="bg-gray-50 p-4 rounded-2xl">
                 <div className="flex items-center justify-between">

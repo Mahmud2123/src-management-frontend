@@ -10,6 +10,7 @@ import { fetchCategories } from '@/lib/api';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/providers/auth';
 import { Complaint } from '@/types';
+import { getComplaintStatusClasses, getComplaintStatusLabel } from '@/lib/complaint-status';
 import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import {
@@ -29,7 +30,6 @@ import {
   RefreshCw,
   TrendingUp,
   ShieldCheck,
-  Ban,
 } from 'lucide-react';
 
 function useDebouncedValue<T>(value: T, delay: number = 300): T {
@@ -93,22 +93,16 @@ export default function ComplaintsPage() {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'PENDING': return <Clock className="w-4 h-4" />;
+      case 'SUBMITTED': return <Clock className="w-4 h-4" />;
+      case 'UNDER_REVIEW': return <ShieldCheck className="w-4 h-4" />;
       case 'IN_PROGRESS': return <TrendingUp className="w-4 h-4" />;
       case 'RESOLVED': return <CheckCircle className="w-4 h-4" />;
-      case 'REJECTED': return <XCircle className="w-4 h-4" />;
       default: return <AlertCircle className="w-4 h-4" />;
     }
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING': return 'bg-amber-100 text-amber-800 border-amber-200';
-      case 'IN_PROGRESS': return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'RESOLVED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-      case 'REJECTED': return 'bg-red-100 text-red-800 border-red-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+    return getComplaintStatusClasses(status);
   };
 
   const getPriorityColor = (priority: string) => {
@@ -132,38 +126,14 @@ export default function ComplaintsPage() {
   };
 
   const stats = useMemo(() => {
-    const pendingCount = complaints.filter((c: any) => {
-      const status = String(c.status || '').toUpperCase();
-      
-      if (['REJECTED', 'RESOLVED', 'IN_PROGRESS'].includes(status)) {
-        return false;
-      }
-
-      return (
-        status === 'PENDING' ||
-        status === 'PENDING_REVIEW' ||
-        c.isApproved === false
-      );
-    }).length;
-
-    const inProgressCount = complaints.filter(
-      (c: any) => String(c.status).toUpperCase() === 'IN_PROGRESS'
-    ).length;
-
-    const resolvedCount = complaints.filter(
-      (c: any) => String(c.status).toUpperCase() === 'RESOLVED'
-    ).length;
-
-    const rejectedCount = complaints.filter(
-      (c: any) => String(c.status).toUpperCase() === 'REJECTED'
-    ).length;
+    const count = (value: string) => complaints.filter((complaint) => complaint.status === value).length;
 
     return [
       { label: 'Total', value: complaints.length, color: 'bg-blue-100 text-blue-700', icon: FileText },
-      { label: 'Pending', value: pendingCount, color: 'bg-amber-100 text-amber-700', icon: Clock },
-      { label: 'In Progress', value: inProgressCount, color: 'bg-blue-100 text-blue-700', icon: TrendingUp },
-      { label: 'Resolved', value: resolvedCount, color: 'bg-emerald-100 text-emerald-700', icon: CheckCircle },
-      { label: 'Rejected', value: rejectedCount, color: 'bg-red-100 text-red-700', icon: XCircle },
+      { label: 'Submitted', value: count('SUBMITTED'), color: 'bg-amber-100 text-amber-700', icon: Clock },
+      { label: 'Under Review', value: count('UNDER_REVIEW'), color: 'bg-violet-100 text-violet-700', icon: ShieldCheck },
+      { label: 'In Progress', value: count('IN_PROGRESS'), color: 'bg-blue-100 text-blue-700', icon: TrendingUp },
+      { label: 'Resolved', value: count('RESOLVED'), color: 'bg-emerald-100 text-emerald-700', icon: CheckCircle },
     ];
   }, [complaints]);
 
@@ -259,10 +229,10 @@ export default function ComplaintsPage() {
                   onChange={setStatus}
                   options={[
                     { value: '', label: 'All Statuses' },
-                    { value: 'PENDING', label: 'Pending' },
+                    { value: 'SUBMITTED', label: 'Submitted' },
+                    { value: 'UNDER_REVIEW', label: 'Under Review' },
                     { value: 'IN_PROGRESS', label: 'In Progress' },
                     { value: 'RESOLVED', label: 'Resolved' },
-                    { value: 'REJECTED', label: 'Rejected' },
                   ]}
                 />
 
@@ -336,22 +306,14 @@ export default function ComplaintsPage() {
         ) : complaints.length > 0 ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
             {complaints.map((complaint: Complaint) => {
-              const isRejected = String(complaint.status).toUpperCase() === 'REJECTED';
-
               return (
                 <Card
                   key={complaint.id}
                   className={clsx(
                     'border-0 overflow-hidden rounded-3xl bg-white/90 backdrop-blur-sm flex flex-col justify-between transition-all duration-300',
-                    isRejected
-                      ? 'opacity-60 cursor-not-allowed pointer-events-none select-none bg-red-50/10'
-                      : 'group hover:shadow-2xl cursor-pointer hover:-translate-y-1'
+                    'group hover:shadow-2xl cursor-pointer hover:-translate-y-1'
                   )}
-                  onClick={() => {
-                    if (!isRejected) {
-                      router.push(`/complaints/${complaint.id}`);
-                    }
-                  }}
+                  onClick={() => router.push(`/complaints/${complaint.id}`)}
                 >
                   <div>
                     <div className={`h-2 ${getPriorityBarColor(complaint.priority)}`}></div>
@@ -364,7 +326,7 @@ export default function ComplaintsPage() {
                           </Badge>
                           <h3 className={clsx(
                             "text-xl font-black transition-colors line-clamp-2 leading-tight",
-                            isRejected ? "text-gray-400 line-through" : "text-gray-900 group-hover:text-green-700"
+                            "text-gray-900 group-hover:text-green-700"
                           )}>
                             {complaint.title}
                           </h3>
@@ -372,7 +334,7 @@ export default function ComplaintsPage() {
                         <Badge className={`${getStatusColor(complaint.status)} flex items-center gap-1.5 px-3 py-1.5 border rounded-xl whitespace-nowrap`}>
                           {getStatusIcon(complaint.status)}
                           <span className="text-[10px] font-black uppercase tracking-wide">
-                            {complaint.status.replace('_', ' ')}
+                            {getComplaintStatusLabel(complaint.status)}
                           </span>
                         </Badge>
                       </div>
@@ -442,10 +404,10 @@ export default function ComplaintsPage() {
                         </span>
                       </div>
                       
-                      {isRejected ? (
+                      {complaint.status === 'RESOLVED' ? (
                         <div className="text-xs text-red-600 font-black flex items-center gap-1">
-                          <Ban className="w-3.5 h-3.5" />
-                          Closed / Moderated
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          Resolved
                         </div>
                       ) : (
                         <div className="text-xs text-green-600 font-black opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">

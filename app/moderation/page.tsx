@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { triggerSuccessConfetti } from '@/lib/celebrate';
 import SuggestionSkeleton from '@/app/suggestions/SuggestionSkeleton';
+import { getComplaintStatusLabel } from '@/lib/complaint-status';
 import {
   ShieldCheck,
   CheckCircle,
@@ -51,7 +52,7 @@ export default function ModerationPage() {
         triggerSuccessConfetti();
         toast.success('Complaint verified and escalated!');
       } else {
-        toast.success('Complaint rejected - student has been notified');
+        toast.success('Revision requested - student has been notified');
       }
       closeModal();
       queryClient.invalidateQueries({ queryKey: ['moderation-queue'] });
@@ -117,7 +118,7 @@ export default function ModerationPage() {
                 disabled={!rejectionReason.trim() || complaintMutation.isPending}
                 className="flex-1 py-4 bg-red-600 text-white rounded-2xl font-bold disabled:opacity-50 disabled:cursor-not-allowed hover:bg-red-700 transition-all"
               >
-                {complaintMutation.isPending ? 'Processing...' : 'Confirm Rejection'}
+                {complaintMutation.isPending ? 'Processing...' : 'Request Revision'}
               </button>
             </div>
           </div>
@@ -164,16 +165,16 @@ export default function ModerationPage() {
         ) : (
           <div className="grid gap-6">
             {complaints.map((item: any) => {
-              const isRejected = item.status === 'REJECTED';
+              const revisionRequested = !item.isApproved && item.isVerified && Boolean(item.moderationNotes);
               const isResolved = item.status === 'RESOLVED';
               const isVerified = item.isVerified || item.isApproved;
-              const isLocked = isRejected || isResolved || isVerified;
+              const isLocked = revisionRequested || isResolved || isVerified;
 
               return (
                 <div
                   key={item.id}
                   className={`bg-white border border-gray-100 rounded-3xl p-6 shadow-sm transition-all ${
-                    isRejected ? 'opacity-60 bg-gray-50/80 border-red-100' : 'hover:shadow-md'
+                    revisionRequested ? 'bg-amber-50/60 border-amber-100' : 'hover:shadow-md'
                   }`}
                 >
                   <div className="flex flex-col md:flex-row justify-between gap-6">
@@ -184,9 +185,12 @@ export default function ModerationPage() {
                         </span>
 
                         {/* Status Badges */}
-                        {isRejected && (
-                          <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-red-100 text-red-700 uppercase">
-                            Rejected
+                        <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-blue-100 text-blue-700 uppercase">
+                          {getComplaintStatusLabel(item.status)}
+                        </span>
+                        {revisionRequested && (
+                          <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-amber-100 text-amber-800 uppercase">
+                            Revision Requested
                           </span>
                         )}
                         {isVerified && (
@@ -202,7 +206,7 @@ export default function ModerationPage() {
 
                       <h3
                         className={`text-xl font-bold mb-2 ${
-                          isRejected ? 'text-gray-500 line-through' : 'text-gray-900'
+                          'text-gray-900'
                         }`}
                       >
                         {item.title}
@@ -242,7 +246,7 @@ export default function ModerationPage() {
                         className="w-full bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold py-3 px-6 rounded-xl flex items-center justify-center gap-2 transition-all border border-rose-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none"
                       >
                         <XCircle className="w-5 h-5" />
-                        <span>{isRejected ? 'Rejected' : 'Flag / Reject'}</span>
+                        <span>{revisionRequested ? 'Revision Requested' : 'Request Revision'}</span>
                       </button>
                     </div>
                   </div>

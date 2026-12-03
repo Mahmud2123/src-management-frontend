@@ -43,7 +43,7 @@ export interface User {
   mustChangePassword?: boolean; 
 }
 
-export type ComplaintStatus = 'PENDING' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED';
+export type ComplaintStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'IN_PROGRESS' | 'RESOLVED';
 export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 export interface Category {
@@ -66,8 +66,8 @@ export interface Attachment {
 
 export interface StatusHistory {
   id?: string;
-  fromStatus: ComplaintStatus | string;
-  toStatus: ComplaintStatus;
+  fromStatus: string;
+  toStatus: string;
   changedBy: {
     id: string;
     name: string;
@@ -136,10 +136,14 @@ export interface Complaint {
 
 export interface ComplaintStats {
   total: number;
+  submitted: number;
+  underReview: number;
+  /** Compatibility aggregate: submitted + under review. */
   pending: number;
   inProgress: number;
   resolved: number;
-  rejected: number;
+  /** Deprecated compatibility field; complaints no longer have a rejected status. */
+  rejected?: number;
   byCategory: {
     categoryId: string;
     categoryName?: string;

@@ -57,13 +57,15 @@ export default function DashboardPage() {
   }, [data]);
 
   const stats = useMemo(() => {
-    const pending = complaints.filter(c => ['PENDING', 'PENDING_REVIEW'].includes(String(c.status).toUpperCase())).length;
+    const submitted = complaints.filter(c => String(c.status).toUpperCase() === 'SUBMITTED').length;
+    const underReview = complaints.filter(c => String(c.status).toUpperCase() === 'UNDER_REVIEW').length;
     const inProgress = complaints.filter(c => String(c.status).toUpperCase() === 'IN_PROGRESS').length;
     const resolved = complaints.filter(c => String(c.status).toUpperCase() === 'RESOLVED').length;
     
     return {
       total: complaints.length,
-      pending,
+      submitted,
+      underReview,
       inProgress,
       resolved,
     };
@@ -274,7 +276,7 @@ export default function DashboardPage() {
         </div>
 
         {/* --- QUICK METRICS GRID --- */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-6">
           <Card className="p-5 sm:p-6 border-0 shadow-md rounded-3xl bg-white flex items-center gap-4">
             <div className="p-3.5 rounded-2xl bg-blue-50 text-blue-700 flex-shrink-0">
               <FileText className="w-6 h-6" />
@@ -292,8 +294,18 @@ export default function DashboardPage() {
               <Clock className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs font-extrabold text-gray-600 uppercase tracking-wider">Pending Review</p>
-              <p className="text-2xl sm:text-3xl font-black text-gray-900">{stats.pending}</p>
+              <p className="text-xs font-extrabold text-gray-600 uppercase tracking-wider">Submitted</p>
+              <p className="text-2xl sm:text-3xl font-black text-gray-900">{stats.submitted}</p>
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6 border-0 shadow-md rounded-3xl bg-white flex items-center gap-4">
+            <div className="p-3.5 rounded-2xl bg-violet-50 text-violet-700 flex-shrink-0">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-gray-600 uppercase tracking-wider">Under Review</p>
+              <p className="text-2xl sm:text-3xl font-black text-gray-900">{stats.underReview}</p>
             </div>
           </Card>
 

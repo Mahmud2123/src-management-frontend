@@ -9,8 +9,10 @@ import { Card } from '@/components/Card';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { toast } from 'sonner';
-import { fetchComplaintById, addComment, updateComplaint, uploadFile, fetchMembers, assignComplaint } from '@/lib/api';
+import { fetchComplaintById, addComment, updateComplaint, updateComplaintStatus, uploadFile, fetchMembers, assignComplaint } from '@/lib/api';
 import { getApiOrigin } from '@/lib/api/config';
+import type { ComplaintStatus } from '@/types';
+import { getComplaintStatusClasses, getComplaintStatusLabel, COMPLAINT_STATUS_DESCRIPTIONS, getNextComplaintStatuses } from '@/lib/complaint-status';
 import { useSocket } from '@/providers/socket';
 import {
   ArrowLeft, MapPin, Calendar, User, Eye, AlertCircle, Send,
@@ -75,7 +77,7 @@ export default function ComplaintDetailPage() {
   const [newComment, setNewComment] = useState('');
   const [isInternal, setIsInternal] = useState(false);
   const [editingStatus, setEditingStatus] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState('');
+  const [selectedStatus, setSelectedStatus] = useState<ComplaintStatus | ''>('');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [editingAssignee, setEditingAssignee] = useState(false);
   const [selectedAssignee, setSelectedAssignee] = useState('');
@@ -228,10 +230,10 @@ export default function ComplaintDetailPage() {
 
   // Mutation: Update Status
   const updateStatusMutation = useMutation({
-    mutationFn: (payload: { status: string; resolutionNotes?: string }) => 
-      updateComplaint(complaintId, payload),
+    mutationFn: (payload: { status: ComplaintStatus; resolutionNotes?: string }) =>
+      updateComplaintStatus(complaintId, payload.status, payload.resolutionNotes),
     onSuccess: (updatedData) => {
-      toast.success(`Status updated to ${updatedData.status.replace('_', ' ')}`);
+      toast.success(`Status updated to ${getComplaintStatusLabel(updatedData.status)}`);
       setEditingStatus(false);
       setResolutionNotes('');
       queryClient.invalidateQueries({ queryKey: ['complaint', complaintId] });
@@ -376,22 +378,16 @@ export default function ComplaintDetailPage() {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'PENDING': return <Clock className="w-5 h-5" />;
+      case 'SUBMITTED': return <Clock className="w-5 h-5" />;
+      case 'UNDER_REVIEW': return <ShieldAlert className="w-5 h-5" />;
       case 'IN_PROGRESS': return <TrendingUp className="w-5 h-5" />;
       case 'RESOLVED': return <CheckCircle className="w-5 h-5" />;
-      case 'REJECTED': return <XCircle className="w-5 h-5" />;
       default: return <AlertCircle className="w-5 h-5" />;
     }
   };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      case 'IN_PROGRESS': return 'bg-blue-100 text-blue-800 border-blue-200';
-      case 'RESOLVED': return 'bg-green-100 text-green-800 border-green-200';
-      case 'REJECTED': return 'bg-red-100 text-red-800 border-red-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+    return getComplaintStatusClasses(status);
   };
 
   const getPriorityColor = (priority: string) => {
@@ -444,6 +440,11 @@ export default function ComplaintDetailPage() {
 
   // Students should not see assignedTo information
   const showAssignedTo = !isStudent;
+  const nextStatusOptions = getNextComplaintStatuses(
+    complaint.status,
+    user?.role,
+    complaint.assignedUnit,
+  );
 
   // Socket listeners moved earlier to ensure hooks are stable across renders
 
@@ -492,7 +493,7 @@ export default function ComplaintDetailPage() {
             </Button>
             <Badge className={`${getStatusColor(complaint.status)} flex items-center gap-1.5 px-3.5 py-2 border text-sm font-semibold`}>
               {getStatusIcon(complaint.status)}
-              {complaint.status.replace('_', ' ')}
+              {getComplaintStatusLabel(complaint.status)}
             </Badge>
           </div>
         </div>
@@ -509,6 +510,7 @@ export default function ComplaintDetailPage() {
                 <div>
                   <h2 className="text-lg md:text-xl font-bold text-gray-900">Complaint Description</h2>
                   <p className="text-sm text-gray-600">Priority: <span className="font-semibold">{complaint.priority}</span></p>
+                  <p className="text-xs text-gray-500 mt-1">{COMPLAINT_STATUS_DESCRIPTIONS[complaint.status]}</p>
                 </div>
               </div>
 
@@ -844,18 +846,17 @@ export default function ComplaintDetailPage() {
                       <div className="space-y-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
                         <select
                           value={selectedStatus}
-                          onChange={(e) => setSelectedStatus(e.target.value)}
+                          onChange={(e) => setSelectedStatus(e.target.value as ComplaintStatus | '')}
                           aria-label="Select complaint status"
                           className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/20"
                         >
                           <option value="">Select Status</option>
-                          <option value="PENDING">Pending</option>
-                          <option value="IN_PROGRESS">In Progress</option>
-                          <option value="RESOLVED">Resolved</option>
-                          <option value="REJECTED">Rejected</option>
+                          {nextStatusOptions.map((status) => (
+                            <option key={status} value={status}>{getComplaintStatusLabel(status)}</option>
+                          ))}
                         </select>
 
-                        {(selectedStatus === 'RESOLVED' || selectedStatus === 'REJECTED') && (
+                        {selectedStatus === 'RESOLVED' && (
                           <textarea
                             value={resolutionNotes}
                             onChange={(e) => setResolutionNotes(e.target.value)}
@@ -888,7 +889,7 @@ export default function ComplaintDetailPage() {
                       <Button
                         onClick={() => {
                           setEditingStatus(true);
-                          setSelectedStatus(complaint.status);
+                          setSelectedStatus('');
                         }}
                         variant="secondary"
                         className="w-full flex items-center justify-center gap-2 border border-gray-200 text-sm font-semibold hover:bg-gray-50"

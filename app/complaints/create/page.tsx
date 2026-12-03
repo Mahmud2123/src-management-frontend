@@ -160,7 +160,7 @@ export default function CreateComplaintPage() {
       queryClient.invalidateQueries({ queryKey: ['complaints'] });
       
       toast.success('Complaint Submitted!', {
-        description: 'Your complaint has been successfully submitted and is pending review.',
+        description: 'Your complaint has been successfully submitted and is awaiting review.',
         duration: 5000,
       });
 

@@ -6,6 +6,7 @@ import type {
   Announcement,
   AnnouncementResponse,
   Complaint,
+  ComplaintStatus,
   ComplaintStats,
   CreateAnnouncementPayload,
   UploadAnnouncementImageResponse,
@@ -169,9 +170,23 @@ export const updateComplaint = async (id: string, data: any) => {
   return res.data;
 };
 
+export const updateComplaintStatus = async (
+  id: string,
+  status: ComplaintStatus,
+  rejectionReason?: string,
+) => {
+  const { data } = await apiClient.patch(`/complaints/${id}/status`, {
+    status,
+    ...(rejectionReason ? { rejectionReason } : {}),
+  });
+  clearCache(`complaint_${id}`);
+  clearCache('complaints');
+  return data;
+};
+
 export const verifyComplaint = async (id: string) => {
   const { data } = await apiClient.patch(`/complaints/${id}/status`, {
-    status: 'IN_PROGRESS'
+    status: 'UNDER_REVIEW',
   });
   clearCache(`complaint_${id}`);
   return data;
@@ -179,7 +194,7 @@ export const verifyComplaint = async (id: string) => {
 
 export const rejectComplaint = async (id: string, reason?: string) => {
   const { data } = await apiClient.patch(`/complaints/${id}/status`, {
-    status: 'REJECTED',
+    status: 'SUBMITTED',
     rejectionReason: reason
   });
   clearCache(`complaint_${id}`);
