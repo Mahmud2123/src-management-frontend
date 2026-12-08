@@ -9,14 +9,14 @@ export const isSrcAdministrator = (role: string) =>
 export const getRoleDisplayName = (role: string) => {
   if (role === 'DEVELOPER') return 'Developer';
   if (role === 'SUPER_ADMIN') return 'Super Admin';
-  if (role === 'ADMIN') return 'SRC President / Admin';
+  if (role === 'ADMIN') return 'SRC President';
   if (role === 'DEANEARY') return 'Deanery';
   return role.replace(/_/g, ' ');
 };
 
-export const canEditUsers = canManageUsers;
+export const canEditUsers = (role: string) => canManageSystemOwnership(role);
 export const canCreateUsers = (role: string) =>
-  canManageUsers(role) || role === 'SRC_MEMBER' || role === 'CLASS_REP';
+  canManageSystemOwnership(role);
 
 export const canAssignDepartments = (role: string) =>
   canManageUsers(role) || role === 'SRC_MEMBER';

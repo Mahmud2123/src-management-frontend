@@ -435,14 +435,16 @@ export default function DashboardPage() {
                     <ArrowRight className="w-4 h-4 text-blue-700 opacity-80 group-hover:translate-x-1 transition-transform" />
                   </h3>
                   <p className="text-xs text-gray-600 font-semibold leading-relaxed">
-                    Manage student reps, unit staff roles, and administrative access permissions.
+                    {userRole === 'ADMIN'
+                      ? 'View enrolled users and available profile details in read-only mode.'
+                      : 'Manage student reps, unit staff roles, and administrative access permissions.'}
                   </p>
                 </div>
               </Card>
               )}
 
               {/* 3. Audit Logs */}
-              {isSystemOwner && (
+              {(isSystemOwner || userRole === 'ADMIN') && (
               <Card 
                 onClick={() => router.push('/audit-logs')}
                 className="p-6 border-0 shadow-md rounded-3xl bg-white space-y-4 cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all group"

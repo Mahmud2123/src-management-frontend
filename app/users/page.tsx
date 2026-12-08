@@ -34,7 +34,7 @@ import EditUserModal from '@/components/EditUserModal';
 import AvatarImage from '@/components/AvatarImage';
 import { useAuth } from '@/providers/auth';
 import type { Role } from '@/types';
-import { canManageSystemOwnership, canManageUsers, getRoleDisplayName } from '@/lib/auth/role';
+import { canManageSystemOwnership, canManageUsers, canEditUsers, getRoleDisplayName } from '@/lib/auth/role';
 
 interface User {
   id: string;
@@ -92,6 +92,7 @@ export default function UsersManagementPage() {
 
   const userRole = (user?.role as Role) || 'STUDENT';
   const isSuperAdmin = canManageSystemOwnership(userRole);
+  const canEdit = canEditUsers(userRole);
   const canManage = canManageUsers(userRole);
   const availableRoles = useMemo(() => ALL_ROLES.filter(({ value }) => {
     if (userRole === 'DEVELOPER') return true;
@@ -370,18 +371,18 @@ export default function UsersManagementPage() {
               <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
-            <Button variant="secondary" onClick={handleExport} className="flex items-center gap-2 text-sm px-3 py-2">
+            {canEdit && <Button variant="secondary" onClick={handleExport} className="flex items-center gap-2 text-sm px-3 py-2">
               <FileDown className="w-4 h-4" />
               <span className="hidden sm:inline">Export</span>
-            </Button>
-            <Button variant="secondary" onClick={() => setShowBulkImport(true)} className="flex items-center gap-2 text-sm px-3 py-2">
+            </Button>}
+            {canEdit && <Button variant="secondary" onClick={() => setShowBulkImport(true)} className="flex items-center gap-2 text-sm px-3 py-2">
               <FileUp className="w-4 h-4" />
               <span className="hidden sm:inline">Bulk Import</span>
-            </Button>
-            <Button onClick={() => setShowCreateModal(true)} className="bg-gradient-to-r from-green-700 to-green-800 text-white flex items-center gap-2 text-sm px-4 py-2">
+            </Button>}
+            {canEdit && <Button onClick={() => setShowCreateModal(true)} className="bg-gradient-to-r from-green-700 to-green-800 text-white flex items-center gap-2 text-sm px-4 py-2">
               <UserPlus className="w-4 h-4" />
               <span className="hidden sm:inline">Register User</span>
-            </Button>
+            </Button>}
           </div>
         </div>
 
@@ -482,7 +483,7 @@ export default function UsersManagementPage() {
                                 {u.name?.split(' ')[0]?.charAt(0)?.toUpperCase() || 'U'}
                               </button>
                             </div>
-                            <button
+                            {canEdit && <button
                               onClick={() => {
                                 setShowAvatarUpload(u.id);
                                 if (fileInputRef.current) {
@@ -493,7 +494,7 @@ export default function UsersManagementPage() {
                               title="Upload Profile Picture"
                             >
                               <Camera className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                            </button>
+                            </button>}
                           </div>
                           <div className="min-w-0">
                             <p className="font-semibold text-gray-900 text-sm sm:text-base truncate">{u.name}</p>
@@ -604,7 +605,7 @@ export default function UsersManagementPage() {
       />
 
       {/* Create User Modal */}
-      {showSuccession && (
+      {canEdit && showSuccession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <Card className="w-full max-w-lg space-y-4 p-6">
             <h2 className="text-lg font-bold text-gray-900">Transfer SRC President Role</h2>
@@ -632,7 +633,7 @@ export default function UsersManagementPage() {
       )}
 
       {/* Create User Modal */}
-      {showCreateModal && (
+      {canEdit && showCreateModal && (
         <CreateUserModal
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => {
@@ -645,7 +646,7 @@ export default function UsersManagementPage() {
       )}
 
       {/* Bulk Import Modal */}
-      {showBulkImport && (
+      {canEdit && showBulkImport && (
         <BulkImportModal
           onClose={() => setShowBulkImport(false)}
           onSuccess={() => {
@@ -656,7 +657,7 @@ export default function UsersManagementPage() {
       )}
 
       {/* Edit User Modal (Admin corrections) */}
-      {editingUser && (
+      {canEdit && editingUser && (
         <EditUserModal
           user={editingUser}
           onClose={() => setEditingUser(null)}

@@ -84,7 +84,7 @@ function SidebarNavList({
     
     // 🔒 SUPER ADMIN ONLY - Strictly restricted
     { name: 'Users Management', icon: Users, path: '/users', show: canManageUsers(role) },
-    { name: 'Audit Logs', icon: Activity, path: '/audit-logs', show: isSuperAdmin },
+    { name: 'Audit Logs', icon: Activity, path: '/audit-logs', show: isSuperAdmin || role === 'ADMIN' },
     { name: 'Settings', icon: Settings, path: '/settings', show: isSuperAdmin },
   ];
 

@@ -295,7 +295,7 @@ export default function ExcosDirectoryPage() {
   }
 
   const { user } = useAuth();
-  const isSuperAdmin = ['DEVELOPER', 'SUPER_ADMIN', 'ADMIN'].includes(user?.role || '');
+  const isSuperAdmin = ['DEVELOPER', 'SUPER_ADMIN'].includes(user?.role || '');
     const queryClient = useQueryClient();
 
     // Mutations for delete and order changes
