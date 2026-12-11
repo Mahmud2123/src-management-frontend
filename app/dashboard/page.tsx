@@ -137,15 +137,15 @@ export default function DashboardPage() {
                     {latestAnnouncement.title}
                   </p>
                 </div>
-                <div className="relative overflow-hidden">
-                  <p className="text-green-100 text-xs sm:text-sm truncate animate-marquee whitespace-nowrap">
-                    {latestAnnouncement.message}
-                    <span className="inline-block w-8" />
-                    {latestAnnouncement.message}
-                    <span className="inline-block w-8" />
-                    {latestAnnouncement.message}
-                  </p>
-                </div>
+              <div className="relative overflow-hidden">
+  <p className="text-green-100 text-xs sm:text-sm animate-marquee whitespace-nowrap">
+    {latestAnnouncement.message}
+    <span className="inline-block w-8" />
+    {latestAnnouncement.message}
+    <span className="inline-block w-8" />
+    {latestAnnouncement.message}
+  </p>
+</div>
               </div>
               
               {/* CTA */}
