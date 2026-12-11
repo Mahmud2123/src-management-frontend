@@ -11,7 +11,7 @@ import { Button } from '@/components/Button';
 import { toast } from 'sonner';
 import { fetchComplaintById, addComment, updateComplaint, updateComplaintStatus, uploadFile, fetchMembers, assignComplaint } from '@/lib/api';
 import { getApiOrigin } from '@/lib/api/config';
-import type { ComplaintStatus } from '@/types';
+import type { ComplaintStatus, StatusHistory } from '@/types';
 import { getComplaintStatusClasses, getComplaintStatusLabel, COMPLAINT_STATUS_DESCRIPTIONS, getNextComplaintStatuses } from '@/lib/complaint-status';
 import { useSocket } from '@/providers/socket';
 import {
@@ -985,7 +985,7 @@ export default function ComplaintDetailPage() {
                 </h3>
 
                 <div className="space-y-4 max-h-[260px] overflow-y-auto pr-1">
-                  {complaint.statusHistory.map((change: any, idx: number) => (
+                  {complaint.statusHistory.map((change: StatusHistory, idx: number) => (
                     <div key={idx} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <div className="w-2.5 h-2.5 bg-green-500 rounded-full shrink-0" />
@@ -1001,7 +1001,13 @@ export default function ComplaintDetailPage() {
                           {isStudent ? (
                             `Updated on ${new Date(change.changedAt).toLocaleString()}`
                           ) : (
-                            <>by <span className="text-gray-700 font-medium">{change.changedBy || 'Admin'}</span> • {new Date(change.changedAt).toLocaleString()}</>
+                            <>by <span className="text-gray-700 font-medium">
+                              {change.changedByName ||
+                                (typeof change.changedBy === 'string'
+                                  ? change.changedBy
+                                  : change.changedBy?.name) ||
+                                'Admin'}
+                            </span> • {new Date(change.changedAt).toLocaleString()}</>
                           )}
                         </p>
                       </div>

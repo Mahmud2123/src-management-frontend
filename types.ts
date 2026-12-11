@@ -72,8 +72,9 @@ export interface StatusHistory {
   changedBy: {
     id: string;
     name: string;
-    role: Role;
-  } | string;
+    role?: Role;
+  } | string | null;
+  changedByName?: string | null;
   reason?: string | null;
   changedAt: string;
 }
