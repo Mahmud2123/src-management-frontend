@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSocket } from '@/providers/socket';
 import type { Role } from '@/types';
 import { canManageSystemOwnership, canManageUsers, isSrcAdministrator } from '@/lib/auth/role';
+import PendingComplaintsAlert from './PendingComplaintsAlert';
 
 function SidebarNavList({ 
   onNavigate,
@@ -184,6 +185,16 @@ export default function Sidebar() {
   const isSrcMember = userRole === 'SRC_MEMBER';
   const isSRC = isSrcAdministrator(userRole);
   const isAdminUser = canManageUsers(userRole);
+  const canViewModerationQueue = [
+    'DEVELOPER',
+    'SUPER_ADMIN',
+    'SRC_MEMBER',
+    'CLASS_REP',
+    'ICT_UNIT',
+    'SECURITY_UNIT',
+    'HOSTEL_MANAGEMENT_UNIT',
+    'DEANEARY',
+  ].includes(userRole);
 
   const isUnitStaff = [
     'ICT_UNIT',
@@ -192,17 +203,21 @@ export default function Sidebar() {
     'DEANEARY',
   ].includes(userRole);
 
-  // Fetch complaint stats for banner/badge (available to SRC and unit staff)
+  const showPendingIndicator = isSRC || isUnitStaff;
+
+  // Only authorized roles with existing sidebar indicator visibility fetch its count.
   const { data: complaintStats } = useQuery({
     queryKey: ['complaint-stats'],
     queryFn: fetchComplaintStats,
-    enabled: !!user && (isSRC || isUnitStaff),
+    enabled: !!user && canViewModerationQueue && showPendingIndicator,
     // Real-time updates are delivered by the complaints socket; avoid redundant polling
     staleTime: 1000 * 15, // 15s
     retry: false,
   });
 
-  const pendingCount = complaintStats?.pending ?? 0;
+  const pendingCount = canViewModerationQueue && showPendingIndicator
+    ? complaintStats?.pendingReview ?? 0
+    : 0;
 
   const { data: settings } = useQuery({
     queryKey: ['system-settings-sidebar-badge'],
@@ -441,22 +456,11 @@ export default function Sidebar() {
         );
       })()}
 
-      {/* Attention banner for pending complaints */}
-        {pendingCount > 0 && (isSRC || isUnitStaff) && !collapsed && (
-       <div className="mx-3 mb-2 px-3 py-2 bg-red-50 border border-red-200 rounded-xl flex items-center gap-2 text-red-800 text-sm font-semibold">
-         <ShieldCheck className="w-4 h-4 text-red-600 animate-pulse flex-shrink-0" />
-         <div className="flex-1 min-w-0">
-           <div className="truncate">{pendingCount} complaint{pendingCount > 1 ? 's' : ''} awaiting verification</div>
-           <div className="text-xs text-red-600/80">Click Verify Complaints to review</div>
-         </div>
-         <button
-           onClick={() => handleNavigation('/moderation')}
-           className="ml-2 text-xs px-2 py-1 bg-red-600 text-white rounded-md"
-         >
-           Review
-         </button>
-       </div>
-        )}
+      <PendingComplaintsAlert
+        count={pendingCount}
+        collapsed={collapsed}
+        onReview={() => handleNavigation('/moderation')}
+      />
 
         {/* Maintenance Indicator Badge for Admins */}
       {settings?.maintenanceMode && isAdminUser && !collapsed && (

@@ -141,6 +141,8 @@ export interface ComplaintStats {
   underReview: number;
   /** Compatibility aggregate: submitted + under review. */
   pending: number;
+  /** Exact undeleted, unapproved submitted complaints awaiting moderation. */
+  pendingReview?: number;
   inProgress: number;
   resolved: number;
   /** Deprecated compatibility field; complaints no longer have a rejected status. */

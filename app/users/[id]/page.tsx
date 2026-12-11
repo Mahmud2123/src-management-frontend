@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { use, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import LoadingState from '@/components/LoadingState';
@@ -10,29 +10,74 @@ import { toast } from 'sonner';
 import { fetchUserById, resetUserPassword, updateUser } from '@/lib/api';
 import EditUserModal from '@/components/EditUserModal';
 import AvatarImage from '@/components/AvatarImage';
+import AccessDenied from '@/components/AccessDenied';
+import { useAuth } from '@/providers/auth';
+import { canManageSystemOwnership } from '@/lib/auth/role';
+import type { Role } from '@/types';
 
-export default function UserProfilePage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
-  // `params` may be a Promise in some Next.js versions; unwrap safely using React.use
-  const p = use(params as any) as { id: string };
+const USER_ROLE_OPTIONS: { value: Role; label: string }[] = [
+  { value: 'DEVELOPER', label: 'Developer' },
+  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'ADMIN', label: 'SRC President / Admin' },
+  { value: 'SRC_MEMBER', label: 'SRC Member' },
+  { value: 'ICT_UNIT', label: 'ICT Unit Staff' },
+  { value: 'SECURITY_UNIT', label: 'Security Unit Staff' },
+  { value: 'HOSTEL_MANAGEMENT_UNIT', label: 'Hostel Unit Staff' },
+  { value: 'DEANEARY', label: 'Deanery Unit Staff' },
+  { value: 'CLASS_REP', label: 'Class Rep' },
+  { value: 'STUDENT', label: 'Student' },
+];
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (typeof error === 'object' && error !== null && 'response' in error) {
+    const response = error.response;
+    if (
+      typeof response === 'object' &&
+      response !== null &&
+      'data' in response &&
+      typeof response.data === 'object' &&
+      response.data !== null &&
+      'message' in response.data &&
+      typeof response.data.message === 'string'
+    ) {
+      return response.data.message;
+    }
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+export default function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  const p = use(params);
   const id = p?.id;
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { user: actor, loading: authLoading } = useAuth();
+  const canViewDetails = canManageSystemOwnership(actor?.role ?? '');
+  const availableRoles = useMemo(() => USER_ROLE_OPTIONS.filter(({ value }) => {
+    if (actor?.role === 'DEVELOPER') return true;
+    return value !== 'DEVELOPER' && value !== 'SUPER_ADMIN';
+  }), [actor?.role]);
   const [editing, setEditing] = useState(false);
 
-  const { data: user, isLoading } = useQuery({
+  useEffect(() => {
+    if (!authLoading && actor && !canViewDetails) router.replace('/users');
+  }, [authLoading, actor, canViewDetails, router]);
+
+  const { data: user, isLoading, isError, error } = useQuery({
     queryKey: ['user', id],
     queryFn: () => fetchUserById(id),
+    enabled: Boolean(id && canViewDetails),
   });
 
   const resetMutation = useMutation({
     mutationFn: () => resetUserPassword(id),
-    onSuccess: (data: any) => {
+    onSuccess: () => {
       toast.success('Password reset. Temporary password delivered.');
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['user', id] });
     },
-    onError: (err: any) => {
-      toast.error('Failed to reset password', { description: err?.response?.data?.message || err.message });
+    onError: (err: unknown) => {
+      toast.error('Failed to reset password', { description: getErrorMessage(err, 'Could not reset password.') });
     },
   });
 
@@ -44,25 +89,27 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
       queryClient.invalidateQueries({ queryKey: ['user', id] });
       router.push('/users');
     },
-    onError: (err: any) => {
-      toast.error('Failed to deactivate user', { description: err?.response?.data?.message || err.message });
+    onError: (err: unknown) => {
+      toast.error('Failed to deactivate user', { description: getErrorMessage(err, 'Could not deactivate this user.') });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ userId, data }: { userId: string; data: any }) => updateUser(userId, data),
+    mutationFn: ({ userId, data }: { userId: string; data: Record<string, unknown> }) => updateUser(userId, data),
     onSuccess: () => {
       toast.success('User updated successfully');
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ['user', id] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
-    onError: (err: any) => {
-      toast.error('Failed to update user', { description: err?.response?.data?.message || err.message });
+    onError: (err: unknown) => {
+      toast.error('Failed to update user', { description: getErrorMessage(err, 'Could not update this user.') });
     },
   });
 
-  if (isLoading) return <LoadingState message="Loading user profile..." />;
+  if (authLoading || (canViewDetails && isLoading)) return <LoadingState message="Loading user profile..." />;
+  if (!actor || !canViewDetails) return <AccessDenied />;
+  if (isError) return <div className="p-6 text-red-700">{getErrorMessage(error, 'Failed to load user profile.')}</div>;
   if (!user) return <div className="p-6">User not found</div>;
 
   return (
@@ -116,7 +163,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-3">
+            {canViewDetails && <div className="mt-6 flex flex-wrap gap-3">
               <Button
                 onClick={() => setEditing(true)}
                 className="bg-blue-700 text-white disabled:opacity-70"
@@ -142,13 +189,14 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
               >
                 {deactivateMutation.isPending ? 'Deactivating...' : 'Deactivate'}
               </Button>
-            </div>
+            </div>}
           </div>
         </Card>
 
         {editing && (
           <EditUserModal
             user={user}
+            availableRoles={availableRoles}
             onClose={() => setEditing(false)}
             updateUserMutation={updateMutation}
           />

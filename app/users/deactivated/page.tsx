@@ -9,6 +9,7 @@ import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import LoadingState from '@/components/LoadingState';
 import AccessDenied from '@/components/AccessDenied';
+import ReactivateAccountModal from '@/components/ReactivateAccountModal';
 import { useAuth } from '@/providers/auth';
 import {
   activateUser,
@@ -58,8 +59,22 @@ interface DeactivatedAccountsResponse {
   meta: { total: number; page: number; totalPages: number };
 }
 
-interface ApiErrorShape {
-  response?: { data?: { message?: string } };
+function getErrorMessage(error: unknown, fallback: string) {
+  if (typeof error === 'object' && error !== null && 'response' in error) {
+    const response = error.response;
+    if (
+      typeof response === 'object' &&
+      response !== null &&
+      'data' in response &&
+      typeof response.data === 'object' &&
+      response.data !== null &&
+      'message' in response.data &&
+      typeof response.data.message === 'string'
+    ) {
+      return response.data.message;
+    }
+  }
+  return error instanceof Error ? error.message : fallback;
 }
 
 const ROLES = [
@@ -78,14 +93,6 @@ function formatDate(value: string | null) {
   return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString();
 }
 
-function getErrorMessage(error: unknown, fallback: string) {
-  if (typeof error === 'object' && error !== null && 'response' in error) {
-    const response = (error as ApiErrorShape).response;
-    if (response?.data?.message) return response.data.message;
-  }
-  return error instanceof Error ? error.message : fallback;
-}
-
 export default function DeactivatedAccountsPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -100,6 +107,7 @@ export default function DeactivatedAccountsPage() {
   const [departmentId, setDepartmentId] = useState('');
   const [page, setPage] = useState(1);
   const [historyAccount, setHistoryAccount] = useState<DeactivatedAccount | null>(null);
+  const [reactivationAccount, setReactivationAccount] = useState<DeactivatedAccount | null>(null);
   const limit = 20;
 
   useEffect(() => {
@@ -149,12 +157,10 @@ export default function DeactivatedAccountsPage() {
     mutationFn: (account: DeactivatedAccount) => activateUser(account.id),
     onSuccess: (_data, account) => {
       toast.success(`${account.name}'s account is active again.`);
-      setHistoryAccount(null);
+      setReactivationAccount(null);
       queryClient.invalidateQueries({ queryKey: ['deactivated-accounts'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
-    },
-    onError: (mutationError: unknown) => {
-      toast.error(getErrorMessage(mutationError, 'Could not reactivate this account.'));
+      queryClient.invalidateQueries({ queryKey: ['user-status-history', account.id] });
     },
   });
 
@@ -280,11 +286,7 @@ export default function DeactivatedAccountsPage() {
                           </Button>
                           {canReactivate && (
                             <Button
-                              onClick={() => {
-                                if (window.confirm(`Reactivate ${account.name}'s account?`)) {
-                                  activateMutation.mutate(account);
-                                }
-                              }}
+                              onClick={() => setReactivationAccount(account)}
                               disabled={activateMutation.isPending}
                               className="inline-flex items-center gap-1 bg-green-700 text-white"
                             >
@@ -352,6 +354,15 @@ export default function DeactivatedAccountsPage() {
             )}
           </Card>
         </div>
+      )}
+      {canReactivate && reactivationAccount && (
+        <ReactivateAccountModal
+          account={reactivationAccount}
+          onClose={() => {
+            if (!activateMutation.isPending) setReactivationAccount(null);
+          }}
+          onConfirm={() => activateMutation.mutateAsync(reactivationAccount)}
+        />
       )}
     </div>
   );
