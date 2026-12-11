@@ -315,7 +315,6 @@ export default function Sidebar() {
 
   // ✅ Settings only available to SUPER_ADMIN now (removed SRC_MEMBER)
   const isSettingsAllowed = isSuperAdmin;
-
   const SidebarContent = ({ collapsed = false, pendingCount = 0 }: { collapsed?: boolean; pendingCount?: number }) => (
     <div className="flex flex-col h-full bg-white border-r border-gray-200/80 select-none transition-all duration-300">
       {/* Brand Header */}
@@ -474,18 +473,6 @@ export default function Sidebar() {
 
       {/* Bottom Actions */}
       <div className="p-3 border-t border-gray-100 space-y-1">
-        {/* ✅ Settings only for SUPER_ADMIN */}
-        {isSettingsAllowed && (
-          <button
-            onClick={() => handleNavigation('/settings')}
-            title={collapsed ? 'Settings' : undefined}
-            className={`w-full flex items-center ${collapsed ? 'justify-center' : 'gap-3 px-3.5'} py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100/80 transition-colors`}
-          >
-            <Settings className="w-5 h-5 text-gray-400 flex-shrink-0" />
-            {!collapsed && <span>Settings</span>}
-          </button>
-        )}
-
         <button
           onClick={handleLogout}
           title={collapsed ? 'Logout' : undefined}

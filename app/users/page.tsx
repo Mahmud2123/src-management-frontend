@@ -357,6 +357,13 @@ export default function UsersManagementPage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              onClick={() => router.push('/users/deactivated')}
+              className="text-sm px-3 py-2"
+            >
+              Deactivated Accounts
+            </Button>
             {isSuperAdmin && (
               <Button variant="secondary" onClick={() => setShowSuccession(true)} className="text-sm px-3 py-2">
                 Transfer SRC President Role

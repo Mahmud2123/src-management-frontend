@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '@/lib/api/client2';
 import { getSafeRedirectPath } from '@/lib/auth/redirect';
 import { User } from '@/types';
@@ -81,6 +82,7 @@ function clearAuthStorage() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -326,13 +328,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Continue local logout even if backend is unavailable.
     }
 
+    // Clear all authenticated session state, tokens, and cached user data.
     clearAuthStorage();
     setUser(null);
 
+    // Clear cached query data so an old authenticated dashboard cannot be
+    // restored from React Query cache (e.g. by pressing Back).
+    queryClient?.removeQueries();
+
     toast.success('Signed out successfully');
 
-    router.replace('/');
-  }, [router]);
+    // Redirect directly to the login page — not the landing/dashboard.
+    router.replace('/login');
+  }, [router, queryClient]);
 
   const value: AuthContextType = {
     user,

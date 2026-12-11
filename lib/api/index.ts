@@ -366,6 +366,29 @@ export const deleteUser = async (userId: string) => {
   return res.data;
 };
 
+export const fetchDeactivatedAccounts = async (params: {
+  page: number;
+  limit: number;
+  search?: string;
+  role?: string;
+  facultyId?: string;
+  departmentId?: string;
+}) => {
+  const res = await apiClient.get('/users/deactivated', { params });
+  return res.data;
+};
+
+export const fetchUserStatusHistory = async (userId: string) => {
+  const res = await apiClient.get(`/users/${userId}/status-history`);
+  return res.data;
+};
+
+export const activateUser = async (userId: string, reason?: string) => {
+  const res = await apiClient.patch(`/users/${userId}/activate`, { reason });
+  clearCache();
+  return res.data;
+};
+
 // Admin update user (allows admin correction of user details)
 export const updateUser = async (userId: string, data: any) => {
   const res = await apiClient.patch(`/users/${userId}`, data);
